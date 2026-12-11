@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// ThemePalette defines an OpenBot-style live color palette for Macron Desktop.
+// ThemePalette defines a live color palette for Macron Desktop.
 // Users can drop custom `<id>.json` files into `~/.macron/themes/` and switch
 // themes live in Settings without restarting.
 type ThemePalette struct {
@@ -31,18 +31,18 @@ func builtinThemePalettes() []ThemePalette {
 	return []ThemePalette{
 		{
 			ID:         "macron-graphite",
-			Name:       "Macron Graphite",
+			Name:       "Macron Carbon",
 			Appearance: "dark",
 			Builtin:    true,
-			Swatches:   [3]string{"#141416", "#1b1b1e", "#cbd4eb"},
+			Swatches:   [3]string{"#1a1a1a", "#212121", "#f0f0f0"},
 			Colors: map[string]string{
-				"frame":   "#141416",
-				"sidebar": "#171719",
-				"canvas":  "#1b1b1e",
-				"surface": "#26262c",
-				"sunk":    "#131316",
-				"accent":  "#cbd4eb",
-				"link":    "#9bb4f0",
+				"frame":   "#0d0d0d",
+				"sidebar": "#1a1a1a",
+				"canvas":  "#1a1a1a",
+				"surface": "#212121",
+				"sunk":    "#141414",
+				"accent":  "#f0f0f0",
+				"link":    "#42a0ff",
 			},
 		},
 		{
@@ -111,18 +111,18 @@ func builtinThemePalettes() []ThemePalette {
 		},
 		{
 			ID:         "alabaster",
-			Name:       "Alabaster",
+			Name:       "Macron Light",
 			Appearance: "light",
 			Builtin:    true,
-			Swatches:   [3]string{"#eaeae6", "#ffffff", "#1d7f5a"},
+			Swatches:   [3]string{"#f5f5f6", "#ffffff", "#1c1c1e"},
 			Colors: map[string]string{
-				"frame":   "#e7e7e2",
-				"sidebar": "#eeefe9",
-				"canvas":  "#fafaf8",
+				"frame":   "#e8e8eb",
+				"sidebar": "#f5f5f6",
+				"canvas":  "#f5f5f6",
 				"surface": "#ffffff",
-				"sunk":    "#f1f1ed",
-				"accent":  "#1d7f5a",
-				"link":    "#1f54c7",
+				"sunk":    "#f0f0f2",
+				"accent":  "#1c1c1e",
+				"link":    "#0064c8",
 			},
 		},
 	}

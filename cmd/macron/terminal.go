@@ -788,8 +788,6 @@ func convertBrowserState(s tools.BrowserLiveState) desk.BrowserState {
 		Title:          s.Title,
 		Updated:        s.Updated,
 		Cursor:         s.Cursor,
-		Teaching:       s.Teaching,
-		TeachStartedAt: s.TeachStartedAt,
 	}
 	if s.Challenge != nil {
 		out.Challenge = &desk.BrowserChallenge{Status: s.Challenge.Status, Reason: s.Challenge.Reason}
@@ -799,19 +797,6 @@ func convertBrowserState(s tools.BrowserLiveState) desk.BrowserState {
 	}
 	if s.Profile != nil {
 		out.Profile = &desk.BrowserProfileBadge{ID: s.Profile.ID, Name: s.Profile.Name, Color: s.Profile.Color}
-	}
-	if len(s.TeachSteps) > 0 {
-		out.TeachSteps = make([]desk.BrowserTeachStep, len(s.TeachSteps))
-		for i, st := range s.TeachSteps {
-			out.TeachSteps[i] = desk.BrowserTeachStep{
-				Index:       st.Index,
-				Kind:        st.Kind,
-				Description: st.Description,
-				URL:         st.URL,
-				Sensitive:   st.Sensitive,
-				At:          st.At,
-			}
-		}
 	}
 	if len(s.Tabs) > 0 {
 		out.Tabs = make([]desk.BrowserTab, len(s.Tabs))
@@ -917,25 +902,6 @@ func (t *terminal) BrowserContextMenu(ctx context.Context, params map[string]any
 		return nil, errors.New("browser runtime is not available")
 	}
 	return t.app.Registry.BrowserContextMenu(ctx, t.session, params)
-}
-
-func (t *terminal) BrowserTeach(ctx context.Context, action string) (desk.BrowserState, []desk.BrowserTeachStep, error) {
-	if !t.HasBrowser() {
-		return desk.BrowserState{}, nil, errors.New("browser runtime is not available")
-	}
-	st, steps, err := t.app.Registry.BrowserTeach(ctx, t.session, action)
-	outSteps := make([]desk.BrowserTeachStep, len(steps))
-	for i, s := range steps {
-		outSteps[i] = desk.BrowserTeachStep{
-			Index:       s.Index,
-			Kind:        s.Kind,
-			Description: s.Description,
-			URL:         s.URL,
-			Sensitive:   s.Sensitive,
-			At:          s.At,
-		}
-	}
-	return convertBrowserState(st), outSteps, err
 }
 
 func (t *terminal) SetBrowserProfile(profileID string) (desk.BrowserProfileView, error) {

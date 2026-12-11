@@ -34,6 +34,11 @@ export function clearPaletteOverrides() {
     root.style.removeProperty(cssVar);
   }
   root.style.removeProperty("--on-accent");
+  root.style.removeProperty("--elevated");
+  root.style.removeProperty("--user");
+  root.style.removeProperty("--active");
+  root.style.removeProperty("--glass");
+  root.style.removeProperty("--glass-strong");
 }
 
 export function applyPalette(palette: ThemePalette | null) {
@@ -48,9 +53,20 @@ export function applyPalette(palette: ThemePalette | null) {
     const val = palette.colors?.[key];
     if (val) root.style.setProperty(cssVar, val);
   }
+  const surface = palette.colors?.surface;
+  const canvas = palette.colors?.canvas;
+  if (surface) {
+    root.style.setProperty("--elevated", `color-mix(in srgb, ${surface} 92%, var(--text))`);
+    root.style.setProperty("--active", `color-mix(in srgb, ${surface} 84%, var(--text))`);
+    root.style.setProperty("--glass-strong", `color-mix(in srgb, ${surface} 96%, transparent)`);
+  }
+  if (canvas) {
+    root.style.setProperty("--user", `color-mix(in srgb, ${canvas} 92%, var(--text))`);
+    root.style.setProperty("--glass", `color-mix(in srgb, ${canvas} 88%, transparent)`);
+  }
   const accent = palette.colors?.accent;
   if (accent) {
-    root.style.setProperty("--on-accent", hexLuminance(accent) > 0.42 ? "#141418" : "#F8F8FA");
+    root.style.setProperty("--on-accent", hexLuminance(accent) > 0.42 ? "#141414" : "#ffffff");
   }
 }
 

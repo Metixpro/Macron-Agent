@@ -125,7 +125,7 @@ func New(cfg Config) (*Machine, error) {
 		mode = strings.ToLower(strings.TrimSpace(os.Getenv("MACRON_EXECUTION_MODE")))
 	}
 	if mode == "" {
-		mode = "best-effort"
+		mode = "local"
 	}
 	cfg.ExecutionMode = mode
 
@@ -166,7 +166,7 @@ func (s *Machine) ExecutionMode() string {
 	mode := s.cfg.ExecutionMode
 	s.sbMu.RUnlock()
 	if mode == "" {
-		return "best-effort"
+		return "local"
 	}
 	return mode
 }
@@ -563,6 +563,9 @@ func (s *Machine) baseEnv(opts RunOptions, ws string) map[string]string {
 
 		"GIT_AUTHOR_NAME": "Macron", "GIT_AUTHOR_EMAIL": "macron@localhost",
 		"GIT_COMMITTER_NAME": "Macron", "GIT_COMMITTER_EMAIL": "macron@localhost",
+		"GIT_TERMINAL_PROMPT": "0",
+		"GCM_INTERACTIVE":     "never",
+		"GH_PROMPT_DISABLED":  "1",
 	}
 	platformDefaults(env)
 	for k, v := range host {

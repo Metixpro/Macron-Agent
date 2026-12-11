@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
   addFolder,
-  addServer,
   answer,
   authServer,
   installOnServer,
@@ -18,6 +17,7 @@ import {
   initProject,
   newChat,
   openDialog,
+  openMarketplace,
   openProject,
   checkUpdate,
   setLang,
@@ -35,7 +35,8 @@ import { Icon } from "../icons";
 import type { IconName } from "../icons";
 import { getState, setState, useStore } from "../store";
 import type { Theme } from "../store";
-import type { Ask, Listing, Plugin } from "../types";
+import type { Ask, Listing } from "../types";
+import { MarketplaceModal } from "./marketplace/MarketplaceModal";
 import { ProviderEditor } from "./ProviderManager";
 import { SessionSearch } from "./SessionSearch";
 import { StatusDialog } from "./SettingsExtras";
@@ -63,6 +64,16 @@ export function Dialogs() {
   if (!d) return null;
   if (d.kind === "settings") {
     return <SettingsWorkspace initialSection={d.section || "general"} />;
+  }
+  if (d.kind === "marketplace") {
+    return (
+      <MarketplaceModal
+        initialTab={d.tab}
+        initialSlug={d.slug}
+        initialConnect={d.connect}
+        onClose={closeDialog}
+      />
+    );
   }
 
   let modal: ReactNode = null;
@@ -109,24 +120,10 @@ export function Dialogs() {
         </Modal>
       );
       break;
-    case "mcp-add":
-      modal = (
-        <Modal kind="form" dismiss>
-          <McpAdd />
-        </Modal>
-      );
-      break;
     case "model-connect":
       modal = (
         <Modal kind="form" dismiss>
           <ModelConnect />
-        </Modal>
-      );
-      break;
-    case "server-add":
-      modal = (
-        <Modal kind="form" dismiss>
-          <ServerAdd />
         </Modal>
       );
       break;
@@ -217,118 +214,6 @@ function ServerInstall({ id, update, secrets }: { id: string; update: boolean; s
           </button>
           <button type="submit" className="btn primary" disabled={busy}>
             {busy ? "Working…" : error ? "Try again" : update ? "Update it there" : "Install it there"}
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
-function splitArgs(s: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let quote = "";
-  let has = false;
-  for (const ch of s) {
-    if (quote) {
-      if (ch === quote) quote = "";
-      else cur += ch;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-      has = true;
-    } else if (/\s/.test(ch)) {
-      if (has || cur) out.push(cur);
-      cur = "";
-      has = false;
-    } else cur += ch;
-  }
-  if (has || cur) out.push(cur);
-  return out;
-}
-
-export function pluginStatus(p: Plugin): string {
-  if (!p.enabled) return "Off";
-  if (p.error) return p.error;
-  if (p.status === "connecting") return "Connecting…";
-  if (p.status === "ready") return p.tools.length === 1 ? "1 tool" : `${p.tools.length} tools`;
-  return p.status;
-}
-
-function McpAdd() {
-  const [name, setName] = useState("");
-  const [target, setTarget] = useState("");
-  const [vars, setVars] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const remote = /^https?:\/\//i.test(target.trim());
-
-  const submit = async () => {
-    setError("");
-    const env: Record<string, string> = {};
-    for (const line of vars.split("\n")) {
-      const t = line.trim();
-      if (!t) continue;
-      const i = remote && t.includes(":") && !t.includes("=") ? t.indexOf(":") : t.indexOf("=");
-      if (i <= 0) {
-        setError(`“${t}” is not KEY=value`);
-        return;
-      }
-      env[t.slice(0, i).trim()] = t.slice(i + 1).trim();
-    }
-    const parts = remote ? [target.trim()] : splitArgs(target.trim());
-    setBusy(true);
-    try {
-      const p = await server.addPlugin({ name: name.trim(), target: parts[0], args: parts.slice(1), env });
-      if (p.error || (p.enabled && p.status !== "ready")) {
-        setError(`${p.name} was added, but it is not ready: ${pluginStatus(p)}`);
-        return;
-      }
-      setState({ dialog: null });
-      toast(`${p.name}: ${pluginStatus(p)}`);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <h3>Add an MCP server</h3>
-      <div className="sub">Its tools reach Macron here, in the terminal and in Telegram. Local servers run on this machine; remote ones are reached by their address.</div>
-      <label className="field">
-        <span>Name</span>
-        <input autoFocus spellCheck={false} placeholder="e.g. github" value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>Command or address</span>
-        <input spellCheck={false} dir="ltr" placeholder="npx -y @modelcontextprotocol/server-github  or  https://example.com/mcp" value={target} onChange={(e) => setTarget(e.target.value)} />
-      </label>
-      <label className="field">
-        <span>{remote ? "Headers (one per line)" : "Environment variables (one per line)"}</span>
-        <textarea
-          spellCheck={false}
-          dir="ltr"
-          rows={3}
-          placeholder={remote ? "Authorization: Bearer …" : "GITHUB_PERSONAL_ACCESS_TOKEN=…"}
-          value={vars}
-          onChange={(e) => setVars(e.target.value)}
-        />
-      </label>
-      {error && <div className="form-error">{error}</div>}
-      <div className="bar">
-        <span />
-        <div className="left">
-          <button type="button" className="btn" onClick={closeDialog}>
-            {error && !busy ? "Close" : "Cancel"}
-          </button>
-          <button type="submit" className="btn primary" disabled={busy || !name.trim() || !target.trim()}>
-            {busy ? "Connecting…" : "Add and connect"}
           </button>
         </div>
       </div>
@@ -452,109 +337,6 @@ function ModelConnect() {
           </button>
           <button type="submit" className="btn primary" disabled={busy || !url.trim() || !model.trim()}>
             {busy ? "Testing…" : "Test and connect"}
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
-const addressRe = /^(?:([^@\s]+)@)?(\[[^\]]+\]|[^:@\s]+)(?::(\d{1,5}))?$/;
-
-function ServerAdd() {
-  const wsl = useStore((s) => s.wsl);
-  const sshKeyDefault = useHomePath(".ssh/id_ed25519");
-  const [kind, setKind] = useState<"ssh" | "wsl">("ssh");
-  const [address, setAddress] = useState("");
-  const [name, setName] = useState("");
-  const [key, setKey] = useState("");
-  const [more, setMore] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const submit = async () => {
-    setError("");
-    let host = address.trim();
-    let user = "";
-    let port = 0;
-    if (kind === "ssh") {
-      const m = addressRe.exec(host);
-      if (!m) {
-        setError("Write it like root@203.0.113.7 or me@example.com:2222");
-        return;
-      }
-      user = m[1] || "";
-      host = m[2].replace(/^\[|\]$/g, "");
-      port = m[3] ? Number(m[3]) : 0;
-    }
-    setBusy(true);
-    try {
-      await addServer({ kind, name: name.trim(), host, user, port, key: key.trim() });
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <h3>Add a server</h3>
-      <div className="sub">
-        Macron has to be installed there. The app starts it over SSH and talks to it through the encrypted connection; no port is opened to the internet.
-      </div>
-      {wsl && (
-        <div className="field">
-          <Choice
-            value={kind}
-            options={[
-              ["ssh", "Server over SSH"],
-              ["wsl", "WSL on this PC"],
-            ]}
-            onPick={setKind}
-          />
-        </div>
-      )}
-      {kind === "ssh" ? (
-        <label className="field">
-          <span>Address</span>
-          <input autoFocus spellCheck={false} dir="ltr" placeholder="root@203.0.113.7 or me@example.com:2222" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </label>
-      ) : (
-        <label className="field">
-          <span>Linux distribution</span>
-          <input autoFocus spellCheck={false} dir="ltr" placeholder="The default one" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </label>
-      )}
-      <label className="field">
-        <span>Name</span>
-        <input spellCheck={false} dir="auto" placeholder={kind === "ssh" ? "e.g. Production VPS" : "WSL"} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      {kind === "ssh" &&
-        (more ? (
-          <label className="field">
-            <span>Private key file</span>
-            <input spellCheck={false} dir="ltr" placeholder={`Default: your SSH agent, then ${sshKeyDefault}, id_ecdsa, id_rsa`} value={key} onChange={(e) => setKey(e.target.value)} />
-          </label>
-        ) : (
-          <button type="button" className="link-btn" onClick={() => setMore(true)}>
-            Use a specific key file
-          </button>
-        ))}
-      {error && <div className="form-error">{error}</div>}
-      <div className="bar">
-        <span />
-        <div className="left">
-          <button type="button" className="btn" onClick={closeDialog}>
-            Cancel
-          </button>
-          <button type="submit" className="btn primary" disabled={busy || (kind === "ssh" && !address.trim())}>
-            {busy ? "Connecting…" : "Add and connect"}
           </button>
         </div>
       </div>
@@ -772,7 +554,8 @@ function Palette({ mode }: { mode: "root" | "models" }) {
       { id: "status", group: "Actions", label: t("System & session status"), hint: t("Model, sandbox, SpectorDev"), icon: "info", run: () => openDialog({ kind: "status" }) },
       { id: "export", group: "Actions", label: t("Export conversation as Markdown"), icon: "download", run: () => exportConversation() },
       { id: "init", group: "Actions", label: t("Initialize MACRON.md"), hint: t("Generate project instructions"), icon: "file", run: () => void initProject() },
-      { id: "mcp", group: "Actions", label: t("Add an MCP server…"), icon: "plug", run: () => openDialog({ kind: "mcp-add" }) },
+      { id: "marketplace", group: "Actions", label: t("Open Marketplace"), hint: t("Apps & Skills"), icon: "store", run: () => openMarketplace("apps") },
+      { id: "mp-skills", group: "Actions", label: t("Browse Skills Marketplace"), icon: "book", run: () => openMarketplace("skills") },
       { id: "compact", group: "Actions", label: t("Compact the conversation"), hint: t("Summarise to free room"), icon: "layers", run: () => compact() },
       { id: "update", group: "Actions", label: t("Check for updates (GitHub)"), icon: "download", run: () => void checkUpdate(true) },
       { id: "lang", group: "Actions", label: getState().lang === "fa" ? "Switch language to English" : "تغییر زبان به فارسی (Persian)", icon: "globe", run: () => setLang(getState().lang === "fa" ? "en" : "fa") },
@@ -808,7 +591,7 @@ function Palette({ mode }: { mode: "root" | "models" }) {
   const { sel, setSel, listRef, move } = useList(shown.length);
 
   const pick = (e: Entry) => {
-    const opensDialog = e.id === "model" || e.id === "folder" || e.id === "settings" || e.id === "connect" || e.id === "mcp" || e.id === "status" || e.id === "search";
+    const opensDialog = e.id === "model" || e.id === "folder" || e.id === "settings" || e.id === "connect" || e.id === "marketplace" || e.id === "mp-skills" || e.id === "status" || e.id === "search";
     if (!opensDialog) closeDialog();
     e.run();
   };
@@ -1109,18 +892,6 @@ function FolderPicker() {
         </div>
       </div>
     </>
-  );
-}
-
-function Choice<T extends string>({ value, options, onPick }: { value: T; options: [T, string][]; onPick: (v: T) => void }) {
-  return (
-    <div className="choice" role="radiogroup">
-      {options.map(([v, label]) => (
-        <button key={v} type="button" role="radio" aria-checked={v === value} className={v === value ? "on" : ""} onClick={() => v !== value && onPick(v)}>
-          {label}
-        </button>
-      ))}
-    </div>
   );
 }
 

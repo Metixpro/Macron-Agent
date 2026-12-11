@@ -59,11 +59,11 @@ const bad = (s) => { out.problems.push(s); console.log("PROBLEM " + s); };
       bad(`${where} StarBuddy positioning invalid (${JSON.stringify(rects)})`);
     }
     await shot(`${where}-working`);
-    await p.click(".machine > button");
-    await p.waitForSelector(".machine .menu");
+    await p.click('.sidebar-topbar-actions button:first-child');
+    await p.waitForSelector(".mp-modal", { timeout: 5000 });
     await p.keyboard.press("Escape");
-    if (await p.locator(".machine .menu").count()) bad(where + " Escape did not dismiss machine menu");
-    if (!(await p.locator(".box.busy").count())) bad(where + " closing machine menu stopped the job");
+    if (await p.locator(".mp-modal").count()) bad(where + " Escape did not dismiss marketplace modal");
+    if (!(await p.locator(".box.busy").count())) bad(where + " closing marketplace stopped the job");
     await p.fill(".box textarea", "/");
     await p.waitForSelector(".slash");
     await p.keyboard.press("Escape");

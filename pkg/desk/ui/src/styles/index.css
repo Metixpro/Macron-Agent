@@ -7,4 +7,5 @@
 @import "./starbuddy.css";
 @import "./companion.css";
 @import "./settings.css";
+@import "../components/marketplace/marketplace.css";
 @import "./dialogs.css";

@@ -42,6 +42,9 @@ var (
 var checks sync.Map
 
 func (r *Registry) check(argv ...string) bool {
+	if r == nil || r.Machine == nil {
+		return false
+	}
 	key := fmt.Sprint(argv)
 	if v, ok := checks.Load(key); ok {
 		return v.(bool)
@@ -322,9 +325,18 @@ func (r *Registry) registerBrowserTools() {
 	if r.Search != nil {
 		r.Search.Render = r.renderPage
 	}
+	r.addBrowserTool()
+	r.registerBrowserAgent()
+	r.registerMotionTool()
+}
+
+func (r *Registry) addBrowserTool() {
+	if r == nil || r.Has(ToolBrowser) {
+		return
+	}
 	r.add(ToolBrowser,
-		"A real live browser (persistent Chromium with revisioned semantic snapshots, smart SPA settling, cookie-banner auto-refusal, profiles, and live user Takeover). "+
-			"Each snapshot returns revisioned refs (`rev:frame:idx`, e.g. `3:main:12`) with ARIA roles and states — pass those refs to `click`, `fill`, `fill_fields`, `select`, etc. "+
+		"A real live browser (persistent Chromium with revisioned semantic snapshots, smart SPA settling, cookie-banner auto-refusal, profiles, and live user Takeover, plus Chrome Extension mode with profile='chrome' when connected). "+
+			"Each snapshot returns revisioned refs (`rev:frame:idx`, e.g. `3:main:12`) or extension refs (`ext:1`) with roles and states — pass those refs to `click`, `fill`, `fill_fields`, `select`, etc. "+
 			"Prefer `fill_fields` for multi-field non-sensitive forms and `script` (`run_script`) for multi-step loops/filtering to save turns. "+
 			"If a page shows a CAPTCHA/verification challenge or asks for sensitive credentials (password/OTP/card), call `request_takeover` and let the user handle it. "+
 			"Screenshots are opt-in (`screenshot: true`) to save tokens; live preview stays active for the user. Plain reading: web_fetch.",
@@ -342,7 +354,7 @@ func (r *Registry) registerBrowserTools() {
 				"items": map[string]any{"type": "object"}},
 			"script":          prop("string", "Sandboxed JS multi-step script (`run_script`) with click(), fill(), fillFields(), waitFor(), evaluate(), snapshot(), navigate(), press(), select(), scroll(), sleep(), log(). Returns summary + 1 final snapshot."),
 			"until":           prop("string", "Settle mode: dom-quiet (default, SPA/skeleton-aware), load, or none"),
-			"profile":         prop("string", "Browser profile ID (default: active session profile, e.g. workspace, shared, or a named profile)"),
+			"profile":         prop("string", "Browser profile ID (default: active session profile, e.g. workspace, shared, chrome, extension, or a named profile)"),
 			"mobile":          prop("boolean", "Phone viewport"),
 			"full_page":       prop("boolean", "Whole page in the final screenshot"),
 			"screenshot":      prop("boolean", "Save final PNG screenshot to workspace (default false to save tokens; set true when visual inspection is needed)"),
@@ -351,8 +363,6 @@ func (r *Registry) registerBrowserTools() {
 			"new_session":     prop("boolean", "Forget cookies and the last page"),
 			"timeout_seconds": prop("integer", "Page/action timeout in seconds (default 60, max 180)"),
 		}, nil, r.browse)
-	r.registerBrowserAgent()
-	r.registerMotionTool()
 }
 
 func validateBrowserTarget(raw string) error {
@@ -424,7 +434,7 @@ func (r *Registry) HasBrowser() bool {
 }
 
 func (r *Registry) Browse(ctx context.Context, sessionID string, args map[string]any) (string, error) {
-	if r == nil || r.browser == nil {
+	if r == nil || (r.browser == nil && (r.extCaller == nil || !r.extCaller.ExtensionConnected())) {
 		return "", errors.New("browser runtime is not available")
 	}
 	return r.browse(ctx, sessionID, args)
@@ -554,6 +564,12 @@ func (r *Registry) browse(ctx context.Context, sessionID string, rawArgs map[str
 	}
 	if refused := r.gateBrowser(ctx, sessionID, cfg["url"].(string), acts); refused != "" {
 		return refused, nil
+	}
+
+	prof := strings.ToLower(strings.TrimSpace(fmt.Sprint(cfg["profile"])))
+	useExtension := (prof == "chrome" || prof == "extension") || (r.browser == nil && r.extCaller != nil && r.extCaller.ExtensionConnected())
+	if useExtension {
+		return r.browseViaExtension(ctx, sessionID, cfg, scriptCode)
 	}
 
 	// Sandboxed JS run_script execution path.

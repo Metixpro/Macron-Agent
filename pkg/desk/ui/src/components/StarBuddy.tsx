@@ -503,8 +503,8 @@ export const StarBuddy = memo(function StarBuddy({
         tabIndex={interactive ? 0 : undefined}
         className={`starbuddy-stage starbuddy-${size} mood-${mood}${poked ? " poked" : ""}${pausedClass}${streamPulseClass}${className ? " " + className : ""}`}
         style={{ width: px, height: px }}
-        title={title}
-        aria-label={title}
+        title={title || "Macron StarBuddy"}
+        aria-label={title || "Macron StarBuddy"}
         onClick={interactive ? triggerPoke : onClick}
         onKeyDown={
           interactive

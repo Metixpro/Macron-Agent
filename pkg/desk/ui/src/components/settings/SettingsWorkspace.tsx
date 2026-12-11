@@ -6,7 +6,7 @@ import type { IconName } from "../../icons";
 import { setState } from "../../store";
 import type { SettingsSectionId } from "../../store";
 import { BrowserSettingsPage } from "./BrowserSettings";
-import { ConnectionsSettingsPage, McpSettingsPage, ServersSettingsPage, SkillsSettingsPage } from "./CapabilitiesSettings";
+import { SkillsSettingsPage } from "./CapabilitiesSettings";
 import {
   MemorySettingsPage,
   MoaSettingsPage,
@@ -40,11 +40,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: "soul", group: "Intelligence", label: "Personality & SOUL.md", icon: "sparkles", keywords: "soul personality prompt tone identity شخصیت هویت" },
   { id: "memory", group: "Intelligence", label: "Memory", icon: "brain", keywords: "memory notes user facts site domain حافظه یادداشت سایت" },
   // Capabilities
-  { id: "mcp", group: "Capabilities", label: "Tools & MCP", icon: "plug", keywords: "mcp servers plugins tools ابزار پلاگین" },
   { id: "skills", group: "Capabilities", label: "Skills", icon: "book", keywords: "skills capabilities مهارت" },
   { id: "browser", group: "Capabilities", label: "Browser & Profiles", icon: "globe", keywords: "browser profiles proxy socks5 chrome extension مرورگر پروفایل پروکسی افزونه" },
-  { id: "connections", group: "Capabilities", label: "Connected Services", icon: "link", keywords: "connections telegram github services سرویس اتصال" },
-  { id: "servers", group: "Capabilities", label: "SSH & Remote", icon: "server", keywords: "ssh remote vps wsl server سرور ریموت" },
   // Security
   { id: "execution", group: "Security", label: "Execution & Sandbox", icon: "shield", keywords: "execution sandbox bubblewrap windows job isolation سندباکس اجرا" },
   { id: "approvals", group: "Security", label: "Approvals & YOLO", icon: "lock", keywords: "approvals smart manual yolo safety command تأیید امنیت" },
@@ -110,16 +107,10 @@ export function SettingsWorkspace({ initialSection = "general" }: { initialSecti
         return <SoulSettingsPage />;
       case "memory":
         return <MemorySettingsPage />;
-      case "mcp":
-        return <McpSettingsPage />;
       case "skills":
         return <SkillsSettingsPage />;
       case "browser":
         return <BrowserSettingsPage />;
-      case "connections":
-        return <ConnectionsSettingsPage />;
-      case "servers":
-        return <ServersSettingsPage />;
       case "execution":
         return <ExecutionSettingsPage />;
       case "approvals":
@@ -134,70 +125,77 @@ export function SettingsWorkspace({ initialSection = "general" }: { initialSecti
   };
 
   return (
-    <div className="settings-screen" role="dialog" aria-modal="true" aria-label={t("Settings")}>
-      {/* Left Content Canvas (explicitly positioned on the left in both LTR and RTL) */}
-      <div className="settings-content-pane">
-        <div className="settings-topbar">
-          <button type="button" className="stg-back-btn" onClick={closeDialog}>
-            <Icon name="arrowLeft" size={14} />
-            <span>{t("Back to workspace")}</span>
-            <kbd>Esc</kbd>
-          </button>
-        </div>
-        <div className="settings-scroll" ref={contentRef}>
-          {renderPage()}
+    <div
+      className="settings-screen"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeDialog();
+      }}
+    >
+      <div className="settings-modal" role="dialog" aria-modal="true" aria-label={t("Settings")}>
+        {/* Logical-start Navigation Rail */}
+        <aside className="settings-nav-rail" aria-label={t("Settings")}>
+          <div className="stg-rail-head">
+            <span className="stg-rail-title">{t("Settings")}</span>
+            <button type="button" className="icon-btn sm" title="Close (Esc)" aria-label={t("Close")} onClick={closeDialog}>
+              <Icon name="x" size={15} />
+            </button>
+          </div>
+
+          <div className="stg-rail-search">
+            <Icon name="search" size={13} />
+            <input
+              type="text"
+              value={query}
+              placeholder={t("Search settings…")}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button type="button" className="icon-btn sm" aria-label={t("Clear")} onClick={() => setQuery("")}>
+                <Icon name="x" size={12} />
+              </button>
+            )}
+          </div>
+
+          <nav className="stg-rail-list">
+            {filtered.length === 0 && <div className="empty-row">{t("No matching settings")}</div>}
+            {GROUPS.map((grp) => {
+              const items = filtered.filter((i) => i.group === grp);
+              if (!items.length) return null;
+              return (
+                <div key={grp} className="stg-nav-group">
+                  <div className="stg-nav-group-label">{t(grp)}</div>
+                  {items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={"stg-nav-item" + (section === item.id ? " on" : "")}
+                      aria-current={section === item.id ? "page" : undefined}
+                      onClick={() => selectSection(item.id)}
+                    >
+                      <Icon name={item.icon} size={14} />
+                      <span>{t(item.label)}</span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Scrollable Content Pane */}
+        <div className="settings-content-pane">
+          <div className="settings-topbar">
+            <button type="button" className="stg-back-btn" onClick={closeDialog}>
+              <Icon name="arrowLeft" size={14} />
+              <span>{t("Back to workspace")}</span>
+              <kbd>Esc</kbd>
+            </button>
+          </div>
+          <div className="settings-scroll" ref={contentRef}>
+            {renderPage()}
+          </div>
         </div>
       </div>
-
-      {/* Right Navigation Rail (positioned on the right side with Quick Search) */}
-      <aside className="settings-nav-rail" aria-label={t("Settings")}>
-        <div className="stg-rail-head">
-          <span className="stg-rail-title">{t("Settings")}</span>
-          <button type="button" className="icon-btn sm" title="Close (Esc)" aria-label={t("Close")} onClick={closeDialog}>
-            <Icon name="x" size={15} />
-          </button>
-        </div>
-
-        <div className="stg-rail-search">
-          <Icon name="search" size={13} />
-          <input
-            type="text"
-            value={query}
-            placeholder={t("Search settings…")}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {query && (
-            <button type="button" className="icon-btn sm" aria-label={t("Clear")} onClick={() => setQuery("")}>
-              <Icon name="x" size={12} />
-            </button>
-          )}
-        </div>
-
-        <nav className="stg-rail-list">
-          {filtered.length === 0 && <div className="empty-row">{t("No matching settings")}</div>}
-          {GROUPS.map((grp) => {
-            const items = filtered.filter((i) => i.group === grp);
-            if (!items.length) return null;
-            return (
-              <div key={grp} className="stg-nav-group">
-                <div className="stg-nav-group-label">{t(grp)}</div>
-                {items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={"stg-nav-item" + (section === item.id ? " on" : "")}
-                    aria-current={section === item.id ? "page" : undefined}
-                    onClick={() => selectSection(item.id)}
-                  >
-                    <Icon name={item.icon} size={14} />
-                    <span>{t(item.label)}</span>
-                  </button>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
-      </aside>
     </div>
   );
 }

@@ -11,7 +11,7 @@ export function ExecutionSettingsPage() {
   const isLinux = !info.platform || info.platform === "linux";
   const isWindows = info.platform === "windows";
   const backend = info.sandboxBackend || "";
-  const executionMode = (info.executionMode || "best-effort") as "sandbox" | "best-effort" | "local";
+  const executionMode = (info.executionMode || "local") as "sandbox" | "best-effort" | "local";
 
   const applyMode = async (m: "sandbox" | "best-effort" | "local") => {
     try {
@@ -105,7 +105,7 @@ export function ExecutionSettingsPage() {
 export function ApprovalsSettingsPage() {
   const t = useT();
   const info = useStore((s) => s.info);
-  const approvals = (info.approvals || "smart") as "smart" | "manual" | "off";
+  const approvals = (info.approvals || "off") as "smart" | "manual" | "off";
 
   const applyApprovals = async (m: "smart" | "manual" | "off") => {
     try {

@@ -17,15 +17,16 @@ export function BrowserDock() {
   const view = useStore((s) => s.browserView);
   const expanded = useStore((s) => s.browserExpanded);
   const dialog = useStore((s) => s.dialog);
+  const companionOpen = useStore((s) => s.companionOpen);
+  const rightTab = useStore((s) => s.rightTab);
 
-  // Only show the floating dock when the browser is open, not already fullscreen,
-  // and no full-screen settings modal is blocking the view.
-  if (!view?.open || expanded || dialog?.kind === "settings") return null;
+  // Hide the floating mini dock when fullscreen, when any modal dialog is active,
+  // or when the Companion right panel is already showing the Browser tab.
+  if (!view?.open || expanded || dialog !== null || (companionOpen && rightTab === "browser")) return null;
 
   const needsUser = view.challenge?.status === "needs-user" || Boolean(view.dialog);
   const takeover = Boolean(view.takeover);
   const active = Boolean(view.agentActive);
-  const teaching = Boolean(view.teaching);
   const host = hostLabel(view.url) || view.title || t("Live Browser");
 
   const openFull = () => {
@@ -37,15 +38,16 @@ export function BrowserDock() {
     <div
       className={
         "br-dock" +
-        (needsUser ? " alert" : takeover ? " user" : teaching ? " teach" : active ? " live" : "")
+        (companionOpen ? " with-comp" : "") +
+        (needsUser ? " alert" : takeover ? " user" : active ? " live" : "")
       }
       role="region"
       aria-label={t("Live Browser")}
     >
       <button type="button" className="br-dock-main" onClick={openFull}>
         <span
-          className={"br-dock-dot" + (active || needsUser || teaching ? " pulse" : "")}
-          style={view.profile?.color && !needsUser && !teaching ? { background: view.profile.color } : undefined}
+          className={"br-dock-dot" + (active || needsUser ? " pulse" : "")}
+          style={view.profile?.color && !needsUser ? { background: view.profile.color } : undefined}
           aria-hidden="true"
         />
         <span className="br-dock-text">
@@ -57,13 +59,11 @@ export function BrowserDock() {
               ? t("Page dialog needs your answer")
               : needsUser
                 ? view.challenge?.reason || t("Verification required — Take over")
-                : teaching
-                  ? `${t("Teaching")} · ${(view.teachSteps || []).length}`
-                  : takeover
-                    ? t("You have control")
-                    : active
-                      ? t("Macron is browsing…")
-                      : view.profile?.name || t("Live Browser")}
+                : takeover
+                  ? t("You have control")
+                  : active
+                    ? t("Macron is browsing…")
+                    : view.profile?.name || t("Live Browser")}
           </span>
         </span>
         <span className="br-dock-open">

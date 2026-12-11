@@ -18,11 +18,8 @@ export type SettingsSectionId =
   | "parameters"
   | "soul"
   | "memory"
-  | "mcp"
   | "skills"
   | "browser"
-  | "connections"
-  | "servers"
   | "execution"
   | "approvals"
   | "diagnostics"
@@ -34,12 +31,11 @@ export type Dialog =
   | { kind: "palette"; mode: "root" | "models" }
   | { kind: "folder" }
   | { kind: "settings"; section?: SettingsSectionId }
+  | { kind: "marketplace"; tab?: "apps" | "skills"; slug?: string; connect?: boolean }
   | { kind: "status" }
   | { kind: "search" }
-  | { kind: "server-add" }
   | { kind: "model-connect" }
   | { kind: "provider-edit"; provider?: ProviderDetail }
-  | { kind: "mcp-add" }
   | { kind: "server-auth"; id: string; need: "trust" | "password" | "passphrase"; fingerprint?: string; message?: string; install?: boolean }
   | { kind: "server-install"; id: string; update: boolean; secrets?: { password?: string; passphrase?: string; trust?: string } }
   | null;
@@ -86,6 +82,7 @@ export interface State {
   composerCaretRatio: number;
   lastTurnResult: { ok: boolean; at: number } | null;
   audioLevel: number;
+  marketplaceTick: number;
 }
 
 const emptyInfo: Info = {
@@ -100,11 +97,9 @@ const emptyInfo: Info = {
   sandboxed: false,
   yolo: false,
   contextWindow: 0,
-  connections: 0,
-  services: 0,
 };
 
-const clampSideWidth = (w: number) => Math.max(216, Math.min(360, Number.isFinite(w) ? Math.round(w) : 256));
+const clampSideWidth = (w: number) => Math.max(216, Math.min(360, Number.isFinite(w) ? Math.round(w) : 272));
 
 let state: State = {
   online: null,
@@ -131,7 +126,7 @@ let state: State = {
   lang: local.get<Lang>("lang", "en"),
   sideOpen: false,
   sideCollapsed: local.get<boolean>("sideCollapsed", false),
-  sideWidth: clampSideWidth(local.get<number>("sideWidth", 256)),
+  sideWidth: clampSideWidth(local.get<number>("sideWidth", 272)),
   planOpen: local.get("planOpen", true),
   changesOpen: local.get("changesOpen", false),
   companionOpen: local.get("companionOpen", false),
@@ -148,6 +143,7 @@ let state: State = {
   composerCaretRatio: 0.5,
   lastTurnResult: null,
   audioLevel: 0,
+  marketplaceTick: 0,
 };
 
 const listeners = new Set<() => void>();

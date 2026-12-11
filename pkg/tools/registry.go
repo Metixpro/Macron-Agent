@@ -74,6 +74,7 @@ type Registry struct {
 	siteMemOnce     sync.Once
 	browserProfiles *browserProfileStore
 	profilesOnce    sync.Once
+	extCaller       ExtensionCaller
 	piper           piperVoice
 	skills          *skills.Store
 	skillWrite      func(string) bool

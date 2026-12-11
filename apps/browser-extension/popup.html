@@ -6,19 +6,19 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #141416;
-      --surface: #1b1b1e;
-      --elev: #26262c;
-      --border: #34343b;
-      --text: #eaeaef;
-      --muted: #9696a0;
-      --accent: #cbd4eb;
+      --bg: #1a1a1a;
+      --surface: #212121;
+      --elev: #2a2a2a;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #ededed;
+      --muted: #9898a0;
+      --accent: #007cf7;
       --ok: #34d399;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      width: 320px;
+      width: 326px;
       padding: 14px;
       font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
@@ -28,15 +28,20 @@
     .title { font-weight: 600; font-size: 14px; letter-spacing: -0.01em; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      padding: 2px 9px; border-radius: 999px; font-size: 11px;
       background: var(--elev); border: 1px solid var(--border); color: var(--muted);
     }
     .pill.on { color: var(--ok); border-color: rgba(52, 211, 153, 0.4); }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px; margin-bottom: 10px;
+      border-radius: 11px; padding: 11px; margin-bottom: 10px;
     }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .toggle-title { font-size: 12.5px; font-weight: 500; }
+    .toggle-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
     label { display: block; font-size: 11px; color: var(--muted); margin: 6px 0 4px; }
     label:first-child { margin-top: 0; }
     input {
@@ -46,31 +51,35 @@
     }
     .row { display: flex; gap: 6px; margin-top: 8px; }
     button {
-      flex: 1; padding: 7px 10px; border-radius: 7px; cursor: pointer;
+      flex: 1; padding: 7px 10px; border-radius: 8px; cursor: pointer;
       border: 1px solid var(--border); background: var(--elev); color: var(--text);
       font-size: 12px; font-weight: 500;
     }
-    button.primary { background: var(--accent); color: #141416; border-color: transparent; }
+    button.primary { background: var(--accent); color: #ffffff; border-color: transparent; }
     button:hover { filter: brightness(1.08); }
     .site { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
     .origin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: ui-monospace, monospace; font-size: 11px; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    summary { font-size: 11.5px; color: var(--muted); cursor: pointer; user-select: none; }
   </style>
 </head>
 <body>
   <div class="head">
     <span class="title">Macron Browser Bridge</span>
-    <span id="status-pill" class="pill"><span class="dot"></span><span id="status-txt">Disconnected</span></span>
+    <span id="status-pill" class="pill"><span class="dot"></span><span id="status-txt">Connecting…</span></span>
   </div>
 
   <div class="card">
-    <label for="endpoint">Macron Desktop Endpoint</label>
-    <input id="endpoint" placeholder="ws://127.0.0.1:.../api/browser/extension/ws" />
-    <label for="token">Pairing Token</label>
-    <input id="token" type="password" placeholder="Paste token from Macron Settings" />
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-title">Share Chrome with Macron</div>
+        <div class="toggle-sub">Auto-paired with Macron Desktop</div>
+      </div>
+      <button id="share-all-btn" style="flex:0 0 auto; padding:5px 11px;">On</button>
+    </div>
     <div class="row">
-      <button id="connect-btn" class="primary">Connect</button>
-      <button id="disconnect-btn">Disconnect</button>
+      <button id="reconnect-btn" class="primary">Auto-Connect</button>
+      <button id="attach-btn">Group current tab</button>
     </div>
   </div>
 
@@ -79,11 +88,22 @@
       <span id="current-origin" class="origin"></span>
       <button id="approve-btn" style="flex:0 0 auto; padding:4px 9px;"></button>
     </div>
-    <div class="row">
-      <button id="attach-btn">Add tab to "Macron" group</button>
-    </div>
-    <div class="hint">Only approved sites inside the Macron Tab Group can be accessed.</div>
+    <div class="hint" id="site-hint">Sites are accessible automatically when "Share Chrome" is On.</div>
   </div>
+
+  <details class="card">
+    <summary>Connection details</summary>
+    <div style="margin-top:8px">
+      <label for="endpoint">Macron WebSocket Endpoint</label>
+      <input id="endpoint" placeholder="ws://127.0.0.1:.../api/browser/extension/ws" />
+      <label for="token">Pairing Token</label>
+      <input id="token" type="password" placeholder="Auto-configured from Macron" />
+      <div class="row">
+        <button id="connect-btn" class="primary">Connect</button>
+        <button id="disconnect-btn">Disconnect</button>
+      </div>
+    </div>
+  </details>
 
   <script src="popup.js"></script>
 </body>

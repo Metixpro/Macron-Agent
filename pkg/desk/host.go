@@ -26,8 +26,6 @@ type Info struct {
 	RoutingActive  bool   `json:"routingActive,omitempty"`
 	MoaActive      string `json:"moaActive,omitempty"`
 	ContextWindow  int    `json:"contextWindow"`
-	Connections    int    `json:"connections"`
-	Services       int    `json:"services"`
 }
 
 type Tuning struct {
@@ -63,13 +61,6 @@ type ProviderChoice struct {
 	Enabled bool   `json:"enabled"`
 }
 
-type Connection struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Capability string `json:"capability"`
-	Ready      bool   `json:"ready"`
-}
-
 type Session interface {
 	Turn(ctx context.Context, text string, l *agent.EventListener, inbox func() []string, yield func() <-chan struct{}) (*agent.Result, error)
 	New(ctx context.Context) error
@@ -87,7 +78,6 @@ type Host interface {
 	SetProvider(ctx context.Context, id int64) error
 	SetApprovals(mode string) error
 	Yolo(on bool) bool
-	Connections() []Connection
 	Projects() []string
 	SaveProjects(paths []string) error
 	DataDir() string

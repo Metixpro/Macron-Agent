@@ -21,7 +21,7 @@
   animation: rise 220ms var(--ease) both;
 }
 
-/* ── Empty Workspace / Intro Stage (OpenBot-inspired centered hero) ── */
+/* ── Empty Workspace / Intro Stage ── */
 .intro {
   max-width: 640px;
   margin: 0 auto;
@@ -42,40 +42,40 @@
 }
 
 .intro-ready {
-  margin: 10px 0 0;
-  font-size: 21px;
+  margin: 12px 0 0;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.3;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   color: var(--dim);
 }
 
 .intro-headline {
   margin: 0;
-  font-size: 28px;
-  font-weight: 680;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
   color: var(--text);
 }
 
 .intro-accent {
-  color: var(--brand-blue, #38bdf8);
+  color: var(--link);
   font-style: italic;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .intro-path {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
   padding: 4px 10px;
-  border-radius: 99px;
+  border-radius: 999px;
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--sunk) 74%, transparent);
+  background: var(--raised);
   font: 400 11.5px/1.3 var(--mono);
-  color: var(--faint);
+  color: var(--dim);
   max-width: min(520px, 86vw);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -85,8 +85,8 @@
 
 .intro-path:hover {
   border-color: var(--line-2);
-  background: var(--raised);
-  color: var(--text-2);
+  background: var(--elevated);
+  color: var(--text);
 }
 
 .intro-path.copied {
@@ -106,11 +106,11 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  border-radius: 99px;
+  border-radius: 999px;
   padding: 0 18px;
   height: 36px;
   font-size: 13px;
-  font-weight: 580;
+  font-weight: 560;
 }
 
 .intro-connect-hint {
@@ -191,11 +191,11 @@
 .msg.user .bubble {
   max-width: min(82%, 580px);
   width: fit-content;
-  padding: var(--bubble-py) var(--bubble-px);
-  border-radius: 16px 16px 5px 16px;
+  padding: 9px 14px;
+  border-radius: var(--r-bubble);
   background: var(--user);
-  border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 var(--chrome-hi), 0 2px 10px -6px rgba(0, 0, 0, 0.32);
+  border: 0;
+  box-shadow: none;
   color: var(--text);
   font-size: var(--text-base);
   white-space: pre-wrap;
@@ -204,7 +204,7 @@
 }
 
 [dir="rtl"] .msg.user .bubble {
-  border-radius: 16px 16px 16px 5px;
+  border-radius: var(--r-bubble);
 }
 
 .user-atts {
@@ -518,7 +518,7 @@
   animation: breathe 0.9s ease-in-out infinite;
 }
 
-/* ── Tool Call Timeline (Natural Inline Flow) ── */
+/* ── Tool Call Timeline ── */
 .steps {
   display: flex;
   flex-direction: column;
@@ -526,18 +526,20 @@
 }
 
 .steps.grouped {
-  border-radius: var(--r);
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--sunk) 55%, transparent);
-  overflow: hidden;
+  border-radius: var(--r-sm);
+  border: 0;
+  background: transparent;
+  overflow: visible;
 }
 
 .steps-body {
-  border-top: 1px solid var(--line);
-  padding: 4px 6px;
+  border-top: 0;
+  border-inline-start: 1px solid var(--line);
+  margin-inline-start: 11px;
+  padding: 2px 0 4px 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .tool {
@@ -546,8 +548,8 @@
 }
 
 .tool.open {
-  background: color-mix(in srgb, var(--sunk) 72%, transparent);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
 }
 
 .tool-row {
@@ -555,7 +557,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: var(--tool-py) 10px;
+  padding: 5px 8px;
   border-radius: var(--r-sm);
   font-size: var(--text-xs);
   color: var(--dim);
@@ -939,10 +941,10 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 10px 14px 9px;
-  border-radius: 19px 19px 0 0;
+  padding: 9px 14px 8px;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-blue, var(--accent)) 6%, var(--sunk)), color-mix(in srgb, var(--raised) 56%, var(--sunk)));
+  background: var(--sunk);
   max-height: 175px;
   overflow-y: auto;
   animation: fade 160ms var(--ease);
@@ -954,12 +956,12 @@
   top: 0;
   left: 0;
   right: 0;
-  height: 1.5px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand-blue, var(--accent)) 72%, transparent), transparent);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--brand-blue, var(--accent)) 60%, transparent), transparent);
   background-size: 55% 100%;
   background-repeat: no-repeat;
   animation: br-indeterminate 1.6s ease-in-out infinite;
-  opacity: 0.85;
+  opacity: 0.75;
 }
 
 .live-dock .row {
@@ -1025,7 +1027,7 @@
   font-weight: 560;
 }
 
-/* OpenBot-style In-Feed Thinking Wave & Shimmer */
+/* In-Feed Thinking Wave & Shimmer */
 .stream-thinking {
   display: inline-flex;
   align-items: center;
@@ -1168,9 +1170,9 @@
   align-items: center;
   gap: 9px;
   padding: 8px 10px 8px 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--fail) 26%, var(--line));
-  background: color-mix(in srgb, var(--fail) 10%, var(--sunk));
-  border-radius: 15px 15px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--fail) 24%, var(--line));
+  background: color-mix(in srgb, var(--fail) 9%, var(--sunk));
+  border-radius: var(--r-card) var(--r-card) 0 0;
   color: var(--fail);
   font-size: 12.5px;
   animation: fade var(--dur-fast) var(--ease);

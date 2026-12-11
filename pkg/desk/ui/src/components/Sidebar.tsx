@@ -3,14 +3,13 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import {
   deleteThread,
   installUpdate,
-  loadServers,
   newChat,
   openDialog,
+  openMarketplace,
   openProject,
   openSettings,
   removeProject,
   setSideWidth,
-  switchMachine,
   switchThread,
   toggleSidebarCollapsed,
 } from "../actions";
@@ -19,98 +18,8 @@ import { useMod } from "../hooks";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useStore } from "../store";
-import type { ServerView, Summary, ThreadSummary } from "../types";
+import type { Summary, ThreadSummary } from "../types";
 import { StarBuddy } from "./StarBuddy";
-
-function serverLine(s: ServerView): string {
-  if (s.state === "failed" && s.error) return s.error;
-  if (s.state === "connecting") return "Connecting…";
-  if (s.state === "installing") return "Installing Macron…";
-  if (s.kind === "wsl") return "WSL" + (s.host ? " · " + s.host : "");
-  return (s.user ? s.user + "@" : "") + (s.host || "") + (s.port && s.port !== 22 ? ":" + s.port : "");
-}
-
-function MachineMenu() {
-  const t = useT();
-  const machine = useStore((s) => s.machine);
-  const servers = useStore((s) => s.servers);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    loadServers();
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    };
-    window.addEventListener("mousedown", away);
-    window.addEventListener("keydown", esc, true);
-    return () => {
-      window.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-
-  const cur = servers.find((x) => x.id === machine);
-  const pick = (id: string) => {
-    setOpen(false);
-    switchMachine(id);
-  };
-
-  return (
-    <div className="machine" ref={ref}>
-      <button type="button" className={"machine-btn" + (open ? " open" : "")} onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Icon name={cur ? (cur.kind === "wsl" ? "terminal" : "server") : "monitor"} size={14} />
-        <span className="mname">{cur ? cur.name : t("This PC")}</span>
-        {cur && <span className={"sdot " + cur.state} />}
-        <Icon name="down" size={12} className="mchev" />
-      </button>
-      {open && (
-        <div className="menu" role="menu">
-          <button type="button" role="menuitem" className={"mrow" + (machine === "" ? " on" : "")} onClick={() => pick("")}>
-            <Icon name="monitor" size={14} />
-            <span className="grow">
-              <span className="name">{t("This PC")}</span>
-              <span className="meta">{t("Work on this computer")}</span>
-            </span>
-            {machine === "" && <Icon name="check" size={14} />}
-          </button>
-          {servers.map((s) => (
-            <button key={s.id} type="button" role="menuitem" className={"mrow" + (machine === s.id ? " on" : "")} onClick={() => pick(s.id)}>
-              <Icon name={s.kind === "wsl" ? "terminal" : "server"} size={14} />
-              <span className="grow">
-                <span className="name">{s.name}</span>
-                <span className={"meta" + (s.state === "failed" ? " bad" : "")}>{serverLine(s)}</span>
-              </span>
-              {machine === s.id ? <Icon name="check" size={14} /> : <span className={"sdot " + s.state} />}
-            </button>
-          ))}
-          <div className="msep" />
-          <button
-            type="button"
-            role="menuitem"
-            className="mrow add"
-            onClick={() => {
-              setOpen(false);
-              openDialog({ kind: "server-add" });
-            }}
-          >
-            <Icon name="plus" size={14} />
-            <span className="grow">
-              <span className="name">{t("Add a server…")}</span>
-            </span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 const ThreadList = memo(function ThreadList({ threads, active }: { threads: ThreadSummary[]; active: string }) {
   const t = useT();
@@ -408,23 +317,36 @@ export function Sidebar() {
 
   return (
     <aside className={"side" + (resizing ? " resizing" : "")}>
-      <div className="brand">
-        <div className="brand-id">
-          <StarBuddy size="sm" interactive />
-          <span className="brand-name">Macron</span>
+      <div className="sidebar-topbar">
+        <div className="sidebar-topbar-start">
+          <div className="brand-mark" title="Macron">
+            <StarBuddy size="sm" interactive />
+          </div>
+          <button type="button" className="sidebar-brand-btn" title={t("Settings")} onClick={() => openSettings("general")}>
+            Macron
+          </button>
         </div>
-        <button
-          type="button"
-          className="icon-btn sm side-collapse-btn"
-          title={`${t("Collapse sidebar")} (${mod}+\\)`}
-          aria-label={t("Collapse sidebar")}
-          onClick={() => toggleSidebarCollapsed(true)}
-        >
-          <Icon name="sidebar" size={14} />
-        </button>
+        <div className="sidebar-topbar-actions">
+          <button
+            type="button"
+            className="icon-btn sm"
+            title={t("Marketplace")}
+            aria-label={t("Marketplace")}
+            onClick={() => openMarketplace("apps")}
+          >
+            <Icon name="store" size={14} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn sm side-collapse-btn"
+            title={`${t("Collapse sidebar")} (${mod}+\\)`}
+            aria-label={t("Collapse sidebar")}
+            onClick={() => toggleSidebarCollapsed(true)}
+          >
+            <Icon name="sidebar" size={14} />
+          </button>
+        </div>
       </div>
-
-      <MachineMenu />
 
       <div className="side-quick">
         <button
@@ -490,7 +412,7 @@ export function Sidebar() {
         aria-orientation="vertical"
         title="Drag to resize sidebar (double-click to reset)"
         onPointerDown={onResizeStart}
-        onDoubleClick={() => setSideWidth(256)}
+        onDoubleClick={() => setSideWidth(272)}
       />
     </aside>
   );

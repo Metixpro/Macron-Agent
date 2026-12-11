@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorText, fail } from "../../actions";
-import { server } from "../../api";
+import { openExternalUrl, server } from "../../api";
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 import type { BrowserProfileView, BrowserProxyConfig, ExtensionStatus } from "../../types";
@@ -25,6 +25,8 @@ export function BrowserSettingsPage() {
   const [password, setPassword] = useState("");
   const [bypass, setBypass] = useState("localhost,127.0.0.1");
   const [busy, setBusy] = useState(false);
+  const [extBusy, setExtBusy] = useState(false);
+  const [extMsg, setExtMsg] = useState("");
   const [error, setError] = useState("");
 
   const load = () => {
@@ -40,6 +42,13 @@ export function BrowserSettingsPage() {
 
   useEffect(() => {
     load();
+    const timer = window.setInterval(() => {
+      server
+        .extensionStatus()
+        .then((r) => setExt(r))
+        .catch(() => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const openEditor = (p: BrowserProfileView | "new") => {
@@ -134,6 +143,28 @@ export function BrowserSettingsPage() {
       setExt(next);
     } catch (e) {
       fail(e);
+    }
+  };
+
+  const setupExtension = async (openChrome: boolean) => {
+    if (extBusy) return;
+    setExtBusy(true);
+    setExtMsg("");
+    try {
+      const res = await server.extensionOpenFolder(openChrome);
+      if (res.extensionPath) {
+        navigator.clipboard?.writeText(res.extensionPath).catch(() => undefined);
+      }
+      setExtMsg(
+        openChrome && res.chromeOpened
+          ? t("Extension folder opened and Chrome Extensions launched. Enable Developer mode and load/drag the folder.")
+          : t("Extension folder opened and path copied. Load it via Load unpacked in chrome://extensions.")
+      );
+      server.extensionStatus().then((r) => setExt(r)).catch(() => undefined);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setExtBusy(false);
     }
   };
 
@@ -295,48 +326,90 @@ export function BrowserSettingsPage() {
       </section>
 
       <section className="stg-sec" style={{ marginTop: 22 }}>
-        <div className="stg-sec-title">{t("Chrome Extension Bridge (Manifest V3)")}</div>
+        <div className="stg-sec-title">{t("Chrome Extension (Auto-Pair)")}</div>
         <div className="stg-card">
-          <div className="set-row static" style={{ borderBottom: "1px solid var(--border)", paddingBottom: 10, marginBottom: 10 }}>
+          <div className="set-row static" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 12, marginBottom: 12 }}>
             <span className={"state" + (ext?.connected ? " ok" : "")} />
             <span className="grow">
               <span className="name">
                 {ext?.connected
-                  ? `${t("Connected to")} ${ext.browserName || "Chrome"} (v${ext.extensionVersion || "2.1.0"})`
+                  ? `${t("Connected to")} ${ext.browserName || "Chrome"} (v${ext.extensionVersion || "2.2.0"})`
                   : t("Not connected")}
               </span>
               <span className="meta">
                 {ext?.connected
-                  ? `${(ext.tabs || []).length} ${t("tabs in Macron group")} · ${(ext.approvedOrigins || []).length} ${t("approved sites")}`
-                  : t("Load apps/browser-extension in chrome://extensions and paste the endpoint & pairing token below.")}
+                  ? `${(ext.tabs || []).length} ${t("shared Chrome tabs")}`
+                  : t("Open the extension folder in one click, then drag or Load unpacked in Chrome Extensions. It connects automatically.")}
               </span>
             </span>
-            <button type="button" className="btn ghost sm" onClick={() => void rotateToken()}>
-              {t("Rotate token")}
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            <button type="button" className="btn primary sm" disabled={extBusy} onClick={() => void setupExtension(true)}>
+              <Icon name="external" size={13} />
+              <span>{extBusy ? t("Opening…") : t("Setup in Chrome")}</span>
+            </button>
+            <button type="button" className="btn sm" disabled={extBusy} onClick={() => void setupExtension(false)}>
+              <Icon name="folder" size={13} />
+              <span>{t("Open extension folder")}</span>
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => void openExternalUrl("chrome://extensions", true)}>
+              <Icon name="globe" size={13} />
+              <span dir="ltr">chrome://extensions</span>
             </button>
           </div>
 
-          {ext && (
-            <div className="pv-grid2">
-              <div className="field">
-                <span>{t("WebSocket Endpoint")}</span>
-                <div className="br-copy-row">
-                  <input readOnly dir="ltr" value={ext.endpoint} />
-                  <button type="button" className="btn ghost sm" onClick={() => copyText("ep", ext.endpoint)}>
-                    {copied === "ep" ? t("Copied") : t("Copy")}
-                  </button>
-                </div>
-              </div>
-              <div className="field">
-                <span>{t("Pairing Token")}</span>
-                <div className="br-copy-row">
-                  <input readOnly dir="ltr" type="password" value={ext.pairingToken} />
-                  <button type="button" className="btn ghost sm" onClick={() => copyText("tok", ext.pairingToken)}>
-                    {copied === "tok" ? t("Copied") : t("Copy")}
-                  </button>
-                </div>
+          {extMsg && (
+            <div className="meta" style={{ color: "var(--ok)", marginBottom: 10 }}>
+              {extMsg}
+            </div>
+          )}
+
+          {ext?.extensionPath && (
+            <div className="field" style={{ marginBottom: 10 }}>
+              <span>{t("Extension folder path")}</span>
+              <div className="br-copy-row">
+                <input readOnly dir="ltr" value={ext.extensionPath} />
+                <button type="button" className="btn ghost sm" onClick={() => copyText("path", ext.extensionPath || "")}>
+                  {copied === "path" ? t("Copied") : t("Copy")}
+                </button>
               </div>
             </div>
+          )}
+
+          {ext && (
+            <details style={{ marginTop: 6 }}>
+              <summary className="meta" style={{ cursor: "pointer", userSelect: "none" }}>
+                {t("Manual pairing credentials (advanced)")}
+              </summary>
+              <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
+                <div className="pv-grid2">
+                  <div className="field">
+                    <span>{t("WebSocket Endpoint")}</span>
+                    <div className="br-copy-row">
+                      <input readOnly dir="ltr" value={ext.endpoint} />
+                      <button type="button" className="btn ghost sm" onClick={() => copyText("ep", ext.endpoint)}>
+                        {copied === "ep" ? t("Copied") : t("Copy")}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="field">
+                    <span>{t("Pairing Token")}</span>
+                    <div className="br-copy-row">
+                      <input readOnly dir="ltr" type="password" value={ext.pairingToken} />
+                      <button type="button" className="btn ghost sm" onClick={() => copyText("tok", ext.pairingToken)}>
+                        {copied === "tok" ? t("Copied") : t("Copy")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <button type="button" className="btn ghost sm" onClick={() => void rotateToken()}>
+                    {t("Rotate token")}
+                  </button>
+                </div>
+              </div>
+            </details>
           )}
         </div>
       </section>

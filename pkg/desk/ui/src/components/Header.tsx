@@ -13,7 +13,6 @@ export function Header() {
   const t = useT();
   const name = useProjectName();
   const path = useStore((s) => s.projects.find((p) => p.id === s.current)?.path || "");
-  const remote = useStore((s) => s.servers.find((x) => x.id === s.machine)?.name || "");
   const threads = useStore((s) => s.threads);
   const activeThread = useStore((s) => s.activeThread);
   const running = useStore((s) => s.live.running);
@@ -133,12 +132,6 @@ export function Header() {
       </div>
 
       <div className="top-right">
-        {remote && (
-          <span className="on-server" title="Macron works on this server">
-            <Icon name="server" size={11} />
-            {remote}
-          </span>
-        )}
         {name !== "Home" && (
           <button
             type="button"
@@ -174,7 +167,7 @@ function IsolationPill() {
   if (!info.version) return null;
   const sandboxed = Boolean(info.sandboxed);
   const backend = info.sandboxBackend === "windows-job" ? "Windows Job" : info.sandboxBackend === "bwrap" ? "bwrap" : "";
-  const mode = info.executionMode || "best-effort";
+  const mode = info.executionMode || "local";
   const label = sandboxed ? t("Sandbox") : mode === "local" ? t("Local") : t("Best-effort");
   const title = sandboxed
     ? `${t("Sandbox active")}${backend ? ` (${backend})` : ""} — ${t("Click to configure")}`

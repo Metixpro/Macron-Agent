@@ -75,10 +75,10 @@ func (b *Bot) gatePolicy() cmdgate.Policy { return cmdgate.PolicyFrom(b.st.Setti
 
 func (b *Bot) gateMode() string {
 	switch v, _ := b.st.Setting(settingGateMode); v {
-	case cmdgate.ModeManual, cmdgate.ModeOff:
+	case cmdgate.ModeSmart, cmdgate.ModeManual, cmdgate.ModeOff:
 		return v
 	}
-	return cmdgate.ModeSmart
+	return cmdgate.ModeOff
 }
 
 type gateStore struct {

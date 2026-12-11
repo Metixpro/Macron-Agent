@@ -62,15 +62,6 @@ type BrowserProfileBadge struct {
 	Color string `json:"color"`
 }
 
-type TeachStep struct {
-	Index       int    `json:"index"`
-	Kind        string `json:"kind"`
-	Description string `json:"description"`
-	URL         string `json:"url,omitempty"`
-	Sensitive   bool   `json:"sensitive,omitempty"`
-	At          int64  `json:"at,omitempty"`
-}
-
 type BrowserLiveState struct {
 	Available      bool                 `json:"available"`
 	Open           bool                 `json:"open"`
@@ -85,9 +76,6 @@ type BrowserLiveState struct {
 	Challenge      *BrowserChallenge    `json:"challenge,omitempty"`
 	Dialog         *BrowserDialog       `json:"dialog,omitempty"`
 	Profile        *BrowserProfileBadge `json:"profile,omitempty"`
-	Teaching       bool                 `json:"teaching,omitempty"`
-	TeachStartedAt int64                `json:"teachStartedAt,omitempty"`
-	TeachSteps     []TeachStep          `json:"teachSteps,omitempty"`
 	Tabs           []BrowserTab         `json:"tabs,omitempty"`
 	Viewport       *BrowserViewport     `json:"viewport,omitempty"`
 }
@@ -478,9 +466,6 @@ type daemonStateMsg struct {
 	Challenge      *BrowserChallenge    `json:"challenge"`
 	Dialog         *BrowserDialog       `json:"dialog"`
 	Profile        *BrowserProfileBadge `json:"profile"`
-	Teaching       bool                 `json:"teaching"`
-	TeachStartedAt int64                `json:"teach_started_at"`
-	TeachSteps     []TeachStep          `json:"teach_steps"`
 	Tabs           []BrowserTab         `json:"tabs"`
 	Viewport       *BrowserViewport     `json:"viewport"`
 }
@@ -544,9 +529,6 @@ func (d *browserDaemon) getState() BrowserLiveState {
 	if len(d.state.Tabs) > 0 {
 		cp.Tabs = append([]BrowserTab(nil), d.state.Tabs...)
 	}
-	if len(d.state.TeachSteps) > 0 {
-		cp.TeachSteps = append([]TeachStep(nil), d.state.TeachSteps...)
-	}
 	if d.state.Viewport != nil {
 		vp := *d.state.Viewport
 		cp.Viewport = &vp
@@ -608,9 +590,6 @@ func (d *browserDaemon) applyState(sm *daemonStateMsg) {
 		pr := *sm.Profile
 		d.state.Profile = &pr
 	}
-	d.state.Teaching = sm.Teaching
-	d.state.TeachStartedAt = sm.TeachStartedAt
-	d.state.TeachSteps = append([]TeachStep(nil), sm.TeachSteps...)
 	d.state.Tabs = append([]BrowserTab(nil), sm.Tabs...)
 	if sm.Viewport != nil {
 		vp := *sm.Viewport
@@ -1169,44 +1148,6 @@ func (r *Registry) BrowserContextMenu(ctx context.Context, sessionID string, par
 		out = map[string]any{"ok": true}
 	}
 	return out, nil
-}
-
-func (r *Registry) BrowserTeach(ctx context.Context, sessionID, action string) (BrowserLiveState, []TeachStep, error) {
-	if !r.HasBrowser() {
-		return BrowserLiveState{Available: false}, nil, errors.New("browser runtime is not available")
-	}
-	p := r.daemonPool()
-	key := browserSessionKey(sessionID)
-	d := p.getDaemon(key)
-	if d == nil {
-		return r.BrowserState(sessionID), nil, errors.New("open a page in the browser before starting Teach mode")
-	}
-	act := strings.ToLower(strings.TrimSpace(action))
-	if act == "start" && !p.isTakeover(key) {
-		// Teach mode automatically activates Takeover so the user drives cleanly.
-		_, _ = r.SetBrowserTakeover(ctx, sessionID, true, "teach")
-	}
-	rep, err := d.call(ctx, map[string]any{"op": "teach", "action": act})
-	if err != nil {
-		return r.BrowserState(sessionID), nil, err
-	}
-	if !rep.OK {
-		return r.BrowserState(sessionID), nil, errors.New(rep.Error)
-	}
-	var res struct {
-		Teaching bool        `json:"teaching"`
-		Steps    []TeachStep `json:"steps"`
-	}
-	if len(rep.Result) > 0 {
-		_ = json.Unmarshal(rep.Result, &res)
-	}
-	if (act == "stop" || act == "cancel") && p.isTakeover(key) {
-		st := r.BrowserState(sessionID)
-		if st.TakeoverReason == "teach" {
-			_, _ = r.SetBrowserTakeover(ctx, sessionID, false, "")
-		}
-	}
-	return r.BrowserState(sessionID), res.Steps, nil
 }
 
 func (r *Registry) BrowserRunScript(ctx context.Context, sessionID, script string, timeout time.Duration) (browserScriptResult, error) {

@@ -79,6 +79,10 @@ function onEvent(ev: ServerEvent) {
   }
   seq = ev.seq || seq;
   if (ev.type === "projects" || ev.type === "info") return refreshState();
+  if (ev.type === "plugins" || ev.type === "marketplace") {
+    setState((s) => ({ marketplaceTick: s.marketplaceTick + 1 }));
+    return;
+  }
   if (ev.type === "servers") return void loadServers();
   if (ev.type === "update" && ev.update) {
     setState({ update: ev.update as UpdateStatus });

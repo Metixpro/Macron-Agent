@@ -30,10 +30,11 @@ import (
 )
 
 const (
-	settingDeskProjects = "desk_projects"
-	settingDeskServers  = "desk_servers"
-	desktopLog          = "desktop.log"
-	desktopLock         = "desktop.json"
+	settingDeskProjects        = "desk_projects"
+	settingDeskServers         = "desk_servers"
+	settingDeskTelegramRemotes = "desk_telegram_remotes"
+	desktopLog                 = "desktop.log"
+	desktopLock                = "desktop.json"
 )
 
 type deskHost struct {
@@ -98,12 +99,6 @@ func (h *deskHost) Info() desk.Info {
 	if p, ok := h.w.prov.Active(); ok {
 		i.Model, i.Provider, i.Effort = p.Model, p.Name, p.Effort
 	}
-	for _, spec := range tools.ConnectionSpecs() {
-		i.Services++
-		if tools.ConnectionReady(spec) {
-			i.Connections++
-		}
-	}
 	return i
 }
 
@@ -131,76 +126,6 @@ func (h *deskHost) Providers(ctx context.Context) ([]desk.ProviderChoice, error)
 
 func (h *deskHost) SetProvider(ctx context.Context, id int64) error {
 	return h.any().SetProvider(ctx, id)
-}
-
-func (h *deskHost) Connections() []desk.Connection {
-	var out []desk.Connection
-	for _, spec := range tools.ConnectionSpecs() {
-		out = append(out, desk.Connection{ID: spec.ID, Name: spec.Name, Capability: spec.Capability, Ready: tools.ConnectionReady(spec)})
-	}
-	return out
-}
-
-func (h *deskHost) ConnectionDetails() []desk.ConnectionDetail {
-	specs := tools.ConnectionSpecs()
-	out := make([]desk.ConnectionDetail, 0, len(specs))
-	for _, spec := range specs {
-		fields := make([]desk.ConnectionField, 0, len(spec.Fields))
-		for _, key := range spec.Fields {
-			meta := tools.ConnectionFieldMeta(key)
-			fields = append(fields, desk.ConnectionField{
-				Key:     meta.Key,
-				Type:    meta.Type,
-				Purpose: meta.Purpose,
-				Default: meta.Default,
-				Secret:  meta.Secret,
-				Set:     meta.Set,
-			})
-		}
-		out = append(out, desk.ConnectionDetail{
-			ID:         spec.ID,
-			Name:       spec.Name,
-			Capability: spec.Capability,
-			Ready:      tools.ConnectionReady(spec),
-			Restart:    spec.Restart,
-			Fields:     fields,
-		})
-	}
-	return out
-}
-
-func (h *deskHost) SaveConnectionValues(values map[string]string) error {
-	allowed := map[string]bool{}
-	for _, spec := range tools.ConnectionSpecs() {
-		for _, k := range spec.Fields {
-			allowed[k] = true
-		}
-	}
-	clean := map[string]string{}
-	for k, v := range values {
-		if !allowed[k] {
-			return fmt.Errorf("unknown connection setting %q", k)
-		}
-		clean[k] = strings.TrimSpace(v)
-	}
-	if err := config.SaveToolEnv(clean); err != nil {
-		return err
-	}
-	for k, v := range clean {
-		if v == "" {
-			_ = os.Unsetenv(k)
-		} else {
-			_ = os.Setenv(k, v)
-		}
-	}
-	return nil
-}
-
-func (h *deskHost) TestConnection(ctx context.Context, service, resource string) (string, error) {
-	if h.w.app == nil || h.w.app.Registry == nil {
-		return "", errors.New("tool registry is not initialized")
-	}
-	return h.w.app.Registry.TestConnection(ctx, service, resource)
 }
 
 func (h *deskHost) Memories() ([]desk.MemoryEntry, error) {
@@ -363,6 +288,127 @@ func (h *deskHost) DeleteSkill(name string) error {
 		return errors.New("skills store is not initialized")
 	}
 	return h.w.app.Skills.Delete(name)
+}
+
+func (h *deskHost) InstallSkill(name, description, body, category string) error {
+	if h.w.app == nil || h.w.app.Skills == nil {
+		return errors.New("skills store is not initialized")
+	}
+	return h.w.app.Skills.Save(name, description, body, category)
+}
+
+func (h *deskHost) Connectors() []desk.MarketplaceConnectorState {
+	specs := tools.ConnectionSpecs()
+	out := make([]desk.MarketplaceConnectorState, 0, len(specs))
+	for _, spec := range specs {
+		fields := make([]desk.MarketplaceConnectorField, 0, len(spec.Fields))
+		for _, key := range spec.Fields {
+			meta := tools.ConnectionFieldMeta(key)
+			fields = append(fields, desk.MarketplaceConnectorField{
+				Key:     meta.Key,
+				Type:    meta.Type,
+				Purpose: meta.Purpose,
+				Default: meta.Default,
+				Secret:  meta.Secret,
+				Set:     meta.Set,
+			})
+		}
+		out = append(out, desk.MarketplaceConnectorState{
+			ID:         spec.ID,
+			Name:       spec.Name,
+			Capability: spec.Capability,
+			Ready:      tools.ConnectionReady(spec),
+			Restart:    spec.Restart,
+			Fields:     fields,
+		})
+	}
+	return out
+}
+
+func (h *deskHost) SaveConnectorValues(values map[string]string) error {
+	allowed := map[string]bool{}
+	for _, spec := range tools.ConnectionSpecs() {
+		for _, k := range spec.Fields {
+			allowed[k] = true
+		}
+	}
+	clean := map[string]string{}
+	for k, v := range values {
+		if !allowed[k] {
+			return fmt.Errorf("unknown connector setting %q", k)
+		}
+		clean[k] = strings.TrimSpace(v)
+	}
+	if err := config.SaveToolEnv(clean); err != nil {
+		return err
+	}
+	for k, v := range clean {
+		if v == "" {
+			_ = os.Unsetenv(k)
+		} else {
+			_ = os.Setenv(k, v)
+		}
+	}
+	return nil
+}
+
+func (h *deskHost) TestConnector(ctx context.Context, service, resource string) (string, error) {
+	if h.w.app == nil || h.w.app.Registry == nil {
+		return "", errors.New("tool registry is not initialized")
+	}
+	return h.w.app.Registry.TestConnection(ctx, service, resource)
+}
+
+func (h *deskHost) TelegramRemotes() []desk.TelegramRemoteDeployment {
+	raw, _ := h.w.st.Setting(settingDeskTelegramRemotes)
+	var out []desk.TelegramRemoteDeployment
+	_ = json.Unmarshal([]byte(raw), &out)
+	return out
+}
+
+func (h *deskHost) SaveTelegramRemotes(list []desk.TelegramRemoteDeployment) error {
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return h.w.st.SetSetting(ctx, settingDeskTelegramRemotes, string(raw))
+}
+
+func (h *deskHost) ActiveProviderEnv() map[string]string {
+	if h.w == nil || h.w.st == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	list, err := h.w.st.Providers(ctx)
+	if err != nil {
+		return nil
+	}
+	for _, p := range list {
+		if !p.Enabled || p.BaseURL == "" {
+			continue
+		}
+		// Never sync local-only endpoints (localhost / 127.0.0.1) to a remote server.
+		if u, uerr := url.Parse(p.BaseURL); uerr == nil {
+			host := strings.ToLower(u.Hostname())
+			if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+				continue
+			}
+		}
+		out := map[string]string{
+			config.EnvAPIURL: p.BaseURL,
+		}
+		if p.Model != "" {
+			out[config.EnvModel] = p.Model
+		}
+		if p.APIKey != "" {
+			out[config.EnvAPIKey] = p.APIKey
+		}
+		return out
+	}
+	return nil
 }
 
 func (h *deskHost) Projects() []string {
@@ -575,6 +621,9 @@ func runDesktop(args []string) int {
 	host := &deskHost{w: w, sessions: map[string]*terminal{}, home: folder}
 	srv := desk.New(host)
 	srv.Notify = desktopNotify
+	if w.app != nil && w.app.Registry != nil {
+		w.app.Registry.SetExtensionCaller(srv)
+	}
 	ln, address, err := srv.Listen(*addr)
 	if err != nil {
 		return deskFail("%v", err)

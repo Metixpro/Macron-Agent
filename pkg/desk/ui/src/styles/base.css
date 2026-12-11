@@ -198,7 +198,7 @@ kbd + kbd {
 }
 
 .btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 90%, #ffffff);
+  opacity: 0.88;
   border-color: transparent;
 }
 

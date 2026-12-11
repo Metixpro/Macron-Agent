@@ -118,15 +118,24 @@ export function UpdatesSettingsPage() {
       </header>
 
       {machine ? (
-        <div className="empty-row">Updates are managed on the local machine.</div>
+        <div className="empty-row">{t("Updates are managed on the local machine.")}</div>
       ) : (
-        <div className="set-list">
+        <div className="set-list upd-settings-card">
           <div className="set-row static upd-row">
-            <span className={"state" + (upd?.installing ? " warn" : upd?.available ? " warn" : upd?.installed || (upd && !upd.error) ? " ok" : "")} />
+            <span className={"state" + (upd?.installing ? " warn" : upd?.available ? " info" : upd?.installed || (upd && !upd.error) ? " ok" : "")} />
             <span className="grow">
-              <span className="name">
-                Macron v{info.version || upd?.current}
-                {upd?.available && upd.latest ? ` → v${upd.latest}` : ""}
+              <span className="name upd-ver-row">
+                <span>Macron v{info.version || upd?.current}</span>
+                {upd?.available && upd.latest && <span dir="ltr">→ v{upd.latest}</span>}
+                {upd?.installed ? (
+                  <span className="upd-status-pill ok">{t("Restart ready")}</span>
+                ) : upd?.installing ? (
+                  <span className="upd-status-pill info">{pct}%</span>
+                ) : upd?.available ? (
+                  <span className="upd-status-pill info">{t("Update available")}</span>
+                ) : upd && !upd.error ? (
+                  <span className="upd-status-pill ok">{t("Up to date")}</span>
+                ) : null}
                 {upd?.available && total > 0 && !upd.installing && (
                   <span className="tag" dir="ltr">
                     {bytes(total)}
@@ -141,9 +150,9 @@ export function UpdatesSettingsPage() {
                     : upd?.error
                       ? upd.error
                       : upd?.available
-                        ? t("Update available")
+                        ? t("New version ready to download and install.")
                         : upd
-                          ? t("Up to date")
+                          ? t("Macron is up to date.")
                           : "GitHub Releases · Metixpro/Macron-Agent"}
               </span>
             </span>
@@ -152,7 +161,7 @@ export function UpdatesSettingsPage() {
                 {upd.installing ? `${pct}%` : upd.error ? t("Retry") : t("Install update")}
               </button>
             ) : (
-              <button type="button" className="btn ghost sm" disabled={checking || upd?.installing} onClick={() => void runCheck()}>
+              <button type="button" className="btn sm" disabled={checking || upd?.installing} onClick={() => void runCheck()}>
                 {checking ? t("Checking…") : t("Check for updates")}
               </button>
             )}

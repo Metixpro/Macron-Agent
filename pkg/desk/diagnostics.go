@@ -57,9 +57,16 @@ func (s *Server) diagnosticsAPI(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	configured := []string{}
-	for _, c := range s.host.Connections() {
-		if c.Ready {
-			configured = append(configured, c.ID)
+	if ch, ok := s.host.(marketplaceConnectorHost); ok {
+		for _, c := range ch.Connectors() {
+			if c.Ready {
+				configured = append(configured, c.ID)
+			}
+		}
+	}
+	for _, p := range s.host.Plugins() {
+		if p.Enabled && p.Status == "ready" {
+			configured = append(configured, p.Name)
 		}
 	}
 

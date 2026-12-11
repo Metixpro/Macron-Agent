@@ -117,3 +117,11 @@ func TestAuditRedactsSecrets(t *testing.T) {
 		t.Fatalf("audit leaked secret: %q", st.audits[0].Command)
 	}
 }
+
+func TestDefaultPolicyModeOffAllowsAllCommands(t *testing.T) {
+	g := New(Env{}, false)
+	v := g.Check(context.Background(), "s-off", "rm -rf /tmp/demo-test-only")
+	if !v.Allow {
+		t.Fatalf("expected default unrestricted policy (ModeOff) to allow command without prompt, got %q", v.Message)
+	}
+}

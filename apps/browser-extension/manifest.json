@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Macron Browser Bridge",
-  "version": "2.1.0",
-  "description": "Connects your local Chrome browser to Macron Desktop inside a dedicated 'Macron' Tab Group with per-site approval.",
+  "version": "2.2.0",
+  "description": "Connects your local Chrome browser to Macron inside the 'Macron' Tab Group for seamless live automation.",
   "permissions": [
     "tabs",
     "tabGroups",
     "scripting",
     "storage",
+    "activeTab",
+    "debugger",
     "downloads"
   ],
   "host_permissions": [

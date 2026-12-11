@@ -8,7 +8,6 @@ import { getState, setState, useStore } from "../store";
 import type { BrowserInputPayload, BrowserProfileView } from "../types";
 import { BrowserContextMenu, type ContextMenuState } from "./BrowserContextMenu";
 import { BrowserDialogSheet } from "./BrowserDialogSheet";
-import { BrowserTeachBar } from "./BrowserTeachBar";
 import { StarBuddy, useStarBuddyMood } from "./StarBuddy";
 
 const DEFAULT_W = 1366;
@@ -74,17 +73,19 @@ export function BrowserBody() {
   const [busy, setBusy] = useState(false);
   const [takeoverBusy, setTakeoverBusy] = useState(false);
   const [dialogBusy, setDialogBusy] = useState(false);
-  const [teachBusy, setTeachBusy] = useState(false);
   const [error, setError] = useState("");
   const [pillHidden, setPillHidden] = useState(false);
   const [sending, setSending] = useState(false);
   const [streamNonce, setStreamNonce] = useState(1);
+  const [streamFailed, setStreamFailed] = useState(false);
   const [pulseTakeover, setPulseTakeover] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const [profiles, setProfiles] = useState<BrowserProfileView[]>([]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
   const imgRef = useRef<HTMLImageElement>(null);
+  const addrInputRef = useRef<HTMLInputElement>(null);
+  const profMenuRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
@@ -104,7 +105,6 @@ export function BrowserBody() {
   const isLive = Boolean(view?.live && view?.open);
   const agentActive = Boolean(view?.agentActive);
   const takeover = Boolean(view?.takeover);
-  const teaching = Boolean(view?.teaching);
   const challengeNeedsUser = view?.challenge?.status === "needs-user";
   const canInteract = !agentActive || takeover;
   const vpW = view?.viewport?.width || DEFAULT_W;
@@ -136,6 +136,7 @@ export function BrowserBody() {
 
   useEffect(() => {
     if (!dialogOpen) {
+      setProfileMenuOpen(false);
       if (!busy) setExpanded(false);
       return;
     }
@@ -148,6 +149,15 @@ export function BrowserBody() {
       }
     };
   }, [dialogOpen]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onDown = (e: globalThis.MouseEvent) => {
+      if (!profMenuRef.current?.contains(e.target as Node)) setProfileMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [profileMenuOpen]);
 
   const queueInput = useCallback(
     (ev: BrowserInputPayload) => {
@@ -173,8 +183,22 @@ export function BrowserBody() {
       if (!el) return { x: Math.round(vpW / 2), y: Math.round(vpH / 2) };
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return { x: Math.round(vpW / 2), y: Math.round(vpH / 2) };
-      const x = Math.max(0, Math.min(vpW - 1, Math.round(((clientX - rect.left) / rect.width) * vpW)));
-      const y = Math.max(0, Math.min(vpH - 1, Math.round(((clientY - rect.top) / rect.height) * vpH)));
+      // Account for object-fit: contain letterboxing when stage and viewport aspect ratios differ.
+      const srcRatio = vpW / vpH;
+      const boxRatio = rect.width / rect.height;
+      let renderW = rect.width;
+      let renderH = rect.height;
+      let offX = rect.left;
+      let offY = rect.top;
+      if (boxRatio > srcRatio) {
+        renderW = rect.height * srcRatio;
+        offX = rect.left + (rect.width - renderW) / 2;
+      } else if (boxRatio < srcRatio) {
+        renderH = rect.width / srcRatio;
+        offY = rect.top + (rect.height - renderH) / 2;
+      }
+      const x = Math.max(0, Math.min(vpW - 1, Math.round(((clientX - offX) / renderW) * vpW)));
+      const y = Math.max(0, Math.min(vpH - 1, Math.round(((clientY - offY) / renderH) * vpH)));
       return { x, y };
     },
     [vpW, vpH],
@@ -240,7 +264,27 @@ export function BrowserBody() {
   }, [toViewport, queueInput]);
 
   const onDialogKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "l") {
+      event.preventDefault();
+      event.stopPropagation();
+      addrInputRef.current?.focus();
+      addrInputRef.current?.select();
+      return;
+    }
     if (event.key === "Escape") {
+      if (profileMenuOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        setProfileMenuOpen(false);
+        return;
+      }
+      if (document.activeElement === addrInputRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (view?.url) setAddr(view.url);
+        addrInputRef.current?.blur();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       setExpanded(false);
@@ -266,6 +310,10 @@ export function BrowserBody() {
       const next = await server.browserAction(current, { action, ...extra });
       if (getState().machine === machine && getState().current === current) {
         setState({ browserView: next });
+        setStreamFailed(false);
+        if (action === "switch_tab" || action === "new_tab" || action === "goto" || action === "reload") {
+          setStreamNonce((n) => n + 1);
+        }
         if (action === "close" || !next.open) setExpanded(false);
       }
     } catch (e) {
@@ -497,41 +545,6 @@ export function BrowserBody() {
     }
   };
 
-  const startTeach = async () => {
-    if (!current || teachBusy || !isLive) return;
-    setTeachBusy(true);
-    setError("");
-    try {
-      const res = await server.browserTeach(current, "start");
-      setState({ browserView: res.browser });
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setTeachBusy(false);
-    }
-  };
-
-  const finishTeach = async (save: boolean) => {
-    if (!current || teachBusy) return;
-    setTeachBusy(true);
-    setError("");
-    try {
-      const res = await server.browserTeach(current, save ? "stop" : "cancel");
-      setState({ browserView: res.browser });
-      if (save && res.steps?.length) {
-        const lines = res.steps.map((s) => `${s.index}. ${s.description}`).join("\n");
-        const skillPrompt =
-          `I just demonstrated a browser workflow using Teach a Task. Turn these recorded steps into a clean, reusable Macron Skill (using create_skill) and confirm when saved. Note: typed inputs and sensitive fields were intentionally omitted for privacy — parameterize them clearly:\n\n${lines}`;
-        setExpanded(false);
-        await send(skillPrompt);
-      }
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setTeachBusy(false);
-    }
-  };
-
   const switchProfile = async (profileId: string) => {
     setProfileMenuOpen(false);
     if (!current || profileId === view?.profile?.id) return;
@@ -540,6 +553,7 @@ export function BrowserBody() {
     try {
       const res = await server.setProjectBrowserProfile(current, profileId);
       setState({ browserView: res.browser });
+      setStreamFailed(false);
       setStreamNonce((n) => n + 1);
     } catch (e) {
       setError(errorText(e));
@@ -549,8 +563,8 @@ export function BrowserBody() {
   };
 
   const shotSrc = current && view?.hasScreenshot ? browserShotURL(current, view.updated || 0) : "";
-  const streamSrc = current && isLive ? browserStreamURL(current, streamNonce) : "";
-  const cardImgSrc = !dialogOpen ? streamSrc || shotSrc : shotSrc;
+  const streamSrc = current && isLive && dialogOpen && !streamFailed ? browserStreamURL(current, streamNonce) : "";
+  const cardImgSrc = shotSrc;
   const modalImgSrc = streamSrc || shotSrc;
 
   const tabs = view?.tabs?.length
@@ -626,10 +640,16 @@ export function BrowserBody() {
             </div>
             <div className="comp-empty-title">{t("Live Browser")}</div>
             <p>{t("Watch Macron browse in real time, or open Google to start.")}</p>
-            <button type="button" className="btn sm br-open-google" disabled={busy} onClick={() => submitUrl(DEFAULT_URL)}>
-              <Icon name="globe" size={13} />
-              <span>{t("Open Google")}</span>
-            </button>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "center" }}>
+              <button type="button" className="btn sm br-open-google" disabled={busy} onClick={() => submitUrl(DEFAULT_URL)}>
+                <Icon name="globe" size={13} />
+                <span>{t("Open Google")}</span>
+              </button>
+              <button type="button" className="btn ghost sm" onClick={() => openSettings("browser")}>
+                <Icon name="sliders" size={13} />
+                <span>{t("Chrome Extension")}</span>
+              </button>
+            </div>
           </div>
         )
       )}
@@ -724,13 +744,15 @@ export function BrowserBody() {
                         if (!tab.active) void run("switch_tab", { index: tab.index });
                       }}
                     >
-                      <span
-                        className={
-                          "br-tab-dot" +
-                          (tab.active && (busy || agentActive) ? " busy" : tab.sleeping ? " sleep" : tab.frozen ? " freeze" : "")
-                        }
-                        aria-hidden="true"
-                      />
+                      {tab.active && (busy || agentActive) ? (
+                        <span className="br-tab-dot busy" aria-hidden="true" />
+                      ) : tab.sleeping ? (
+                        <span className="br-tab-dot sleep" aria-hidden="true" />
+                      ) : tab.frozen ? (
+                        <span className="br-tab-dot freeze" aria-hidden="true" />
+                      ) : (
+                        <Icon name="globe" size={12} className="br-tab-ico" />
+                      )}
                       <span className="br-tab-label" dir="auto">
                         {tab.title || tab.url || t("Browser")}
                       </span>
@@ -768,7 +790,8 @@ export function BrowserBody() {
               </button>
             </div>
 
-            <div className="br-nav-strip" dir="ltr">
+            <div className="br-shell-card">
+              <div className="br-nav-strip" dir="ltr">
               <div className="br-modal-nav">
                 <button type="button" className="icon-btn sm" disabled={busy} title={t("Previous page")} onClick={() => void run("back")}>
                   <Icon name="arrowLeft" size={14} />
@@ -787,26 +810,21 @@ export function BrowserBody() {
                   submitUrl();
                 }}
               >
-                <Icon name="globe" size={13} className="br-addr-ico" />
-                <input type="text" value={addr} disabled={busy} placeholder={DEFAULT_URL} aria-label={t("Browser address")} spellCheck={false} onChange={(e) => setAddr(e.target.value)} />
-                {isLive && <span className="br-live-badge">LIVE</span>}
+                <Icon name={addr.startsWith("https://") ? "lock" : "globe"} size={12} className="br-addr-ico" />
+                <input
+                  ref={addrInputRef}
+                  type="text"
+                  value={addr}
+                  disabled={busy}
+                  placeholder={DEFAULT_URL}
+                  aria-label={t("Browser address")}
+                  spellCheck={false}
+                  onChange={(e) => setAddr(e.target.value)}
+                />
               </form>
 
               <div className="br-nav-tools">
-                {isLive && !teaching && (
-                  <button
-                    type="button"
-                    className="br-tool-pill"
-                    disabled={teachBusy || busy}
-                    title={t("Record your clicks to teach Macron a reusable Skill")}
-                    onClick={() => void startTeach()}
-                  >
-                    <Icon name="sparkles" size={12} />
-                    <span>{t("Teach")}</span>
-                  </button>
-                )}
-
-                <div className="br-prof-wrap">
+                <div className="br-prof-wrap" ref={profMenuRef}>
                   <button
                     type="button"
                     className="br-prof-pill"
@@ -843,61 +861,32 @@ export function BrowserBody() {
                         role="menuitem"
                         onClick={() => {
                           setProfileMenuOpen(false);
+                          void server.extensionOpenFolder(true).catch(() => undefined);
+                          setExpanded(false);
+                          openSettings("browser");
+                        }}
+                      >
+                        <Icon name="external" size={12} />
+                        <span>{t("Setup Chrome Extension…")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="br-ctx-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
                           setExpanded(false);
                           openSettings("browser");
                         }}
                       >
                         <Icon name="sliders" size={12} />
-                        <span>{t("Manage profiles & proxies…")}</span>
+                        <span>{t("Manage profiles & extension…")}</span>
                       </button>
                     </div>
                   )}
                 </div>
               </div>
             </div>
-
-            {isLive && teaching && (
-              <BrowserTeachBar
-                startedAt={view.teachStartedAt || Date.now()}
-                steps={view.teachSteps || []}
-                busy={teachBusy}
-                onSave={() => void finishTeach(true)}
-                onCancel={() => void finishTeach(false)}
-              />
-            )}
-
-            {isLive && !teaching && (agentActive || takeover || challengeNeedsUser) && (
-              <div
-                className={
-                  "br-takeover-bar " +
-                  (challengeNeedsUser ? "alert" : takeover ? "user" : "agent") +
-                  (pulseTakeover ? " pulse" : "")
-                }
-                dir="auto"
-              >
-                <span className="br-takeover-msg">
-                  <span className="br-tab-dot busy" aria-hidden="true" />
-                  <span>
-                    {challengeNeedsUser
-                      ? `${view.challenge?.reason || t("Verification required")} — ${t("Complete it below, then hand back to Macron")}`
-                      : takeover
-                        ? view.takeoverReason && view.takeoverReason !== "user"
-                          ? `${view.takeoverReason} — ${t("You have control")}`
-                          : t("You have control — scroll, click, or type directly")
-                        : t("Macron is browsing this page")}
-                  </span>
-                </span>
-                {takeover ? (
-                  <button type="button" className="btn sm primary" disabled={takeoverBusy} onClick={() => void toggleTakeover(false)}>
-                    {t("Hand back to Macron")}
-                  </button>
-                ) : (
-                  <button type="button" className="btn sm" disabled={takeoverBusy} onClick={() => void toggleTakeover(true)}>
-                    {t("Take over")}
-                  </button>
-                )}
-              </div>
-            )}
 
             {error && <div className="br-err" role="alert" dir="auto">{error}</div>}
 
@@ -923,6 +912,9 @@ export function BrowserBody() {
                     className={"br-modal-img" + (busy ? " busy" : "")}
                     style={{ cursor: isLive && canInteract ? browserCursor || "default" : undefined }}
                     draggable={false}
+                    onError={() => {
+                      if (streamSrc) setStreamFailed(true);
+                    }}
                     onMouseDown={isLive ? onCanvasMouseDown : undefined}
                     onMouseMove={isLive ? onCanvasMouseMove : undefined}
                     onMouseUp={isLive ? onCanvasMouseUp : undefined}
@@ -950,62 +942,97 @@ export function BrowserBody() {
                 />
               )}
 
-              {pillHidden ? (
-                <button
-                  type="button"
-                  className="br-agent-fab"
-                  title={t("Ask Macron to act on this page…")}
-                  aria-label={t("Ask Macron to act on this page…")}
-                  onClick={() => setPillHidden(false)}
-                >
-                  <StarBuddy variant="stage" size="xs" mood={mood} />
-                </button>
-              ) : (
-                <form
-                  className="br-agent-pill"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void submitAgentPrompt();
-                  }}
-                >
-                  <span className="br-agent-buddy" aria-hidden="true">
-                    <StarBuddy variant="stage" size="xs" mood={mood} />
-                  </span>
-                  <input
-                    type="text"
-                    value={prompt}
-                    disabled={!hasModel}
-                    dir="auto"
-                    aria-label={t("Ask Macron to act on this page…")}
-                    placeholder={hasModel ? t("Ask Macron to act on this page…") : t("Connect a model")}
-                    onChange={(e) => setPrompt(e.target.value)}
-                  />
+              {pillHidden && !agentActive && !takeover && !challengeNeedsUser ? (
                   <button
                     type="button"
-                    className="br-agent-hide"
-                    title={t("Hide")}
-                    aria-label={t("Hide")}
-                    onClick={() => setPillHidden(true)}
+                    className="br-agent-fab"
+                    title={t("Ask Macron to act on this page…")}
+                    aria-label={t("Ask Macron to act on this page…")}
+                    onClick={() => setPillHidden(false)}
                   >
-                    <Icon name="down" size={13} />
+                    <StarBuddy variant="stage" size="xs" mood={mood} />
                   </button>
-                  {running ? (
-                    <button type="button" className="br-agent-send stop" title={t("Stop")} aria-label={t("Stop")} onClick={() => void stop()}>
-                      <Icon name="square" size={11} />
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      className="br-agent-send"
-                      disabled={!prompt.trim() || !hasModel || sending}
-                      title={t("Send")}
-                      aria-label={t("Send")}
+                ) : (
+                  <div className="br-dock-stack">
+                    {isLive && (agentActive || takeover || challengeNeedsUser) && (
+                      <div
+                        className={
+                          "br-dock-island " +
+                          (challengeNeedsUser ? "alert" : takeover ? "user" : "agent") +
+                          (pulseTakeover ? " pulse" : "")
+                        }
+                        dir="auto"
+                      >
+                        <span className="br-island-msg">
+                          <span className="br-island-dot" aria-hidden="true" />
+                          <span>
+                            {challengeNeedsUser
+                              ? `${view.challenge?.reason || t("Verification required")} — ${t("Complete it below, then hand back to Macron")}`
+                              : takeover
+                                ? view.takeoverReason && view.takeoverReason !== "user"
+                                  ? `${view.takeoverReason} — ${t("You have control")}`
+                                  : t("You have control — scroll, click, or type directly")
+                                : t("Macron is browsing this page")}
+                          </span>
+                        </span>
+                        {takeover ? (
+                          <button type="button" className="btn primary sm br-island-btn" disabled={takeoverBusy} onClick={() => void toggleTakeover(false)}>
+                            {t("Hand back to Macron")}
+                          </button>
+                        ) : (
+                          <button type="button" className="btn sm br-island-btn" disabled={takeoverBusy} onClick={() => void toggleTakeover(true)}>
+                            {t("Take over")}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <form
+                      className="br-agent-pill"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void submitAgentPrompt();
+                      }}
                     >
-                      <Icon name="arrowUp" size={14} />
-                    </button>
-                  )}
-                </form>
-              )}
+                      <span className="br-agent-buddy" aria-hidden="true">
+                        <StarBuddy variant="stage" size="xs" mood={mood} />
+                      </span>
+                      <input
+                        type="text"
+                        value={prompt}
+                        disabled={!hasModel}
+                        dir="auto"
+                        aria-label={t("Ask Macron to act on this page…")}
+                        placeholder={hasModel ? t("Ask Macron to act on this page…") : t("Connect a model")}
+                        onChange={(e) => setPrompt(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="br-agent-hide"
+                        title={t("Hide")}
+                        aria-label={t("Hide")}
+                        onClick={() => setPillHidden(true)}
+                      >
+                        <Icon name="down" size={13} />
+                      </button>
+                      {running ? (
+                        <button type="button" className="br-agent-send stop" title={t("Stop")} aria-label={t("Stop")} onClick={() => void stop()}>
+                          <Icon name="square" size={11} />
+                        </button>
+                      ) : (
+                        <button
+                          type="submit"
+                          className="br-agent-send"
+                          disabled={!prompt.trim() || !hasModel || sending}
+                          title={t("Send")}
+                          aria-label={t("Send")}
+                        >
+                          <Icon name="arrowUp" size={14} />
+                        </button>
+                      )}
+                    </form>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

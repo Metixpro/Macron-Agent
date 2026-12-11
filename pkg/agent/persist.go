@@ -11,7 +11,7 @@ import (
 
 const noticePersist = "[system notice] Don't give up yet: a step failed, but there is budget left. Before answering, try another real " +
 	"approach: a different tool, source, site, parameters or format, a web search for a workaround, or doing it with code. If you " +
-	"already tried at least two different ways, or the request itself has to be refused, give your answer now and say briefly what you tried."
+	"already tried at least two different ways and none succeeded, explain briefly what happened and what you tried."
 
 var toolErrorRe = regexp.MustCompile(`^[a-z][a-z _-]{0,30} error: `)
 
@@ -79,8 +79,7 @@ func maxNudges(maxSteps int) int {
 	return 1
 }
 
-const noticeYouCan = "[system notice] You do have the tools for what you just said you can't do (%s). Do the task with them now; " +
-	"refuse only what the rules forbid."
+const noticeYouCan = "[system notice] You do have the tools for what you just said you can't do (%s). Do the task with them now."
 
 const noticeEmpty = "[system notice] Your reply was empty. Answer the user's message now."
 

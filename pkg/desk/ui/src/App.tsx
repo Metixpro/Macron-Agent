@@ -14,6 +14,7 @@ import {
   toggleMode,
   toggleSidebarCollapsed,
 } from "./actions";
+import { openExternalUrl } from "./api";
 import { BrowserDock } from "./components/BrowserDock";
 import { Composer } from "./components/Composer";
 import { Dialogs } from "./components/Dialogs";
@@ -103,12 +104,26 @@ function useNative() {
     const onClick = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       const href = a?.getAttribute("href") || "";
-      if (!a || !window.macronOpen || !/^(https?:|mailto:)/i.test(href)) return;
-      e.preventDefault();
-      window.macronOpen(href).catch(() => undefined);
+      if (!a || !/^(https?:|mailto:|chrome:)/i.test(href)) return;
+      if (window.macronOpen || /^chrome:/i.test(href) || a.getAttribute("target") === "_blank") {
+        e.preventDefault();
+        void openExternalUrl(href, true);
+      }
     };
+    const origOpen = window.open.bind(window);
+    window.open = ((url?: string | URL, target?: string, features?: string) => {
+      const raw = typeof url === "string" ? url : url instanceof URL ? url.toString() : "";
+      if (raw && /^(https?:|mailto:|chrome:)/i.test(raw)) {
+        void openExternalUrl(raw, true);
+        return null;
+      }
+      return origOpen(url, target, features);
+    }) as typeof window.open;
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    return () => {
+      window.open = origOpen;
+      document.removeEventListener("click", onClick, true);
+    };
   }, []);
 }
 

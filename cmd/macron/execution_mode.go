@@ -101,7 +101,7 @@ func (t *terminal) ExecutionMode() string {
 			return v
 		}
 	}
-	return "best-effort"
+	return "local"
 }
 
 func (t *terminal) Sandboxed() bool {

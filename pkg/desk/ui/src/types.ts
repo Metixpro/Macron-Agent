@@ -113,8 +113,6 @@ export interface Info {
   routingActive?: boolean;
   moaActive?: string;
   contextWindow: number;
-  connections: number;
-  services: number;
 }
 
 export interface ThemePalette {
@@ -209,31 +207,6 @@ export interface ProviderTestResult {
   reply?: string;
   latencyMs: number;
   error?: string;
-}
-
-export interface Connection {
-  id: string;
-  name: string;
-  capability: string;
-  ready: boolean;
-}
-
-export interface ConnectionField {
-  key: string;
-  type: string;
-  purpose: string;
-  default?: string;
-  secret: boolean;
-  set: boolean;
-}
-
-export interface ConnectionDetail {
-  id: string;
-  name: string;
-  capability: string;
-  ready: boolean;
-  restart?: boolean;
-  fields: ConnectionField[];
 }
 
 export interface MemoryEntry {
@@ -455,15 +428,6 @@ export interface BrowserProfileBadge {
   color: string;
 }
 
-export interface BrowserTeachStep {
-  index: number;
-  kind: string;
-  description: string;
-  url?: string;
-  sensitive?: boolean;
-  at?: number;
-}
-
 export interface BrowserProxyConfig {
   scheme: "http" | "https" | "socks5";
   host: string;
@@ -508,6 +472,8 @@ export interface ExtensionStatus {
   tabs?: { id: number; url: string; title: string; active: boolean }[];
   pairingToken: string;
   endpoint: string;
+  extensionPath?: string;
+  autoShareAll?: boolean;
   connectedAt?: number;
 }
 
@@ -540,9 +506,148 @@ export interface BrowserState {
   challenge?: BrowserChallenge | null;
   dialog?: BrowserDialog | null;
   profile?: BrowserProfileBadge | null;
-  teaching?: boolean;
-  teachStartedAt?: number;
-  teachSteps?: BrowserTeachStep[];
   tabs?: BrowserTab[];
   viewport?: BrowserViewport;
+}
+
+export interface MarketplaceAuthField {
+  id: string;
+  label: string;
+  url?: boolean;
+  header?: string;
+  env?: string;
+  prefix?: string;
+  placeholder?: string;
+  hint?: string;
+  optional?: boolean;
+  secret?: boolean;
+  set?: boolean;
+  default?: string;
+}
+
+export interface MarketplaceAuthFlow {
+  id: string;
+  kind: "link" | "key" | "local";
+  label: string;
+  fields?: MarketplaceAuthField[];
+  steps?: string[];
+  note?: string;
+  docsUrl?: string;
+  docsLabel?: string;
+}
+
+export interface MarketplaceServerSpec {
+  name: string;
+  transport: "http" | "stdio";
+  url?: string;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  headers?: Record<string, string>;
+  auth?: MarketplaceAuthFlow[];
+}
+
+export interface MarketplacePrompt {
+  id: string;
+  text: string;
+}
+
+export interface MarketplaceApp {
+  slug: string;
+  name: string;
+  tagline: string;
+  description: string;
+  category: string;
+  creatorName: string;
+  version?: string;
+  featured?: boolean;
+  rank: number;
+  kind: "mcp" | "connector" | "hybrid";
+  verified: boolean;
+  hasIcon?: boolean;
+  websiteUrl?: string;
+  docsUrl?: string;
+  privacyPolicyUrl?: string;
+  termsUrl?: string;
+  prompts?: MarketplacePrompt[];
+  server?: MarketplaceServerSpec;
+  connectorId?: string;
+  restartRequired?: boolean;
+}
+
+export interface MarketplaceSkillListing {
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  creatorName: string;
+  instructions: string;
+  featured?: boolean;
+  installs: number;
+  prompt?: string;
+}
+
+export interface MarketplaceConnectorField {
+  key: string;
+  type: string;
+  purpose: string;
+  default?: string;
+  secret: boolean;
+  set: boolean;
+}
+
+export interface MarketplaceConnectorState {
+  id: string;
+  name: string;
+  capability: string;
+  ready: boolean;
+  restart?: boolean;
+  fields: MarketplaceConnectorField[];
+}
+
+export interface MarketplaceCatalogResponse {
+  apps: MarketplaceApp[];
+  skills: MarketplaceSkillListing[];
+}
+
+export interface TelegramRemoteDeployment {
+  id: string;
+  serverId?: string;
+  name: string;
+  host: string;
+  user: string;
+  port?: number;
+  botUsername?: string;
+  botName?: string;
+  owners?: string;
+  status: "running" | "installed" | "attention" | string;
+  service?: string;
+  version?: string;
+  deployedAt: number;
+  message?: string;
+}
+
+export interface MarketplaceStateResponse {
+  connectors: MarketplaceConnectorState[];
+  plugins: Plugin[];
+  skills: SkillView[];
+  telegramRemotes?: TelegramRemoteDeployment[];
+  soulText?: string;
+  info?: Info;
+  plugin?: Plugin;
+  testOk?: boolean;
+  testMessage?: string;
+  testError?: string;
+}
+
+export interface TelegramRemoteDeployResponse extends MarketplaceStateResponse {
+  ok: boolean;
+  need?: "trust" | "password" | "passphrase" | string;
+  fingerprint?: string;
+  message?: string;
+  serverId?: string;
+  botUsername?: string;
+  botName?: string;
+  deployment?: TelegramRemoteDeployment;
+  steps?: string[];
 }

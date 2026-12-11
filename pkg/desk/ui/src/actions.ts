@@ -545,6 +545,16 @@ export function openSettings(section?: SettingsSectionId) {
   openDialog({ kind: "settings", section });
 }
 
+export function openMarketplace(tab: "apps" | "skills" = "apps", slug?: string, connect?: boolean) {
+  openDialog({ kind: "marketplace", tab, slug, connect });
+}
+
+export function useMarketplacePrompt(text: string) {
+  setState({ dialog: null, settingsBg: null });
+  composer.prepend(text);
+  window.setTimeout(() => composer.focus(), 40);
+}
+
 export function setLang(lang: Lang) {
   local.set("lang", lang);
   applyLang(lang);

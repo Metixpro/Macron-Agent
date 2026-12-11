@@ -4,16 +4,15 @@ import type {
   BrowserProfileUpsert,
   BrowserProfileView,
   BrowserState,
-  BrowserTeachStep,
   ChangesResponse,
   ConnectResult,
-  Connection,
-  ConnectionDetail,
   DiffResponse,
   ExtensionStatus,
   FileRef,
   Info,
   Listing,
+  MarketplaceCatalogResponse,
+  MarketplaceStateResponse,
   MemoryEntry,
   Mode,
   MoaConfigUpdate,
@@ -32,6 +31,7 @@ import type {
   Snapshot,
   StateResponse,
   Summary,
+  TelegramRemoteDeployResponse,
   ThreadSummary,
   Tuning,
   UpdateStatus,
@@ -114,6 +114,10 @@ export function browserShotURL(project: string, updated = 0): string {
   return `${p(project)}/browser/screenshot?v=${updated}`;
 }
 
+export function marketplaceIconURL(slug: string): string {
+  return r("/api/marketplace/icon/" + encodeURIComponent(slug) + "?v=2");
+}
+
 export function browserStreamURL(project: string, updated = 0): string {
   return `${p(project)}/browser/stream?v=${updated}`;
 }
@@ -132,8 +136,6 @@ export const server = {
     call<BrowserContextMenuInfo & { ok?: boolean }>("POST", p(id) + "/browser/context-menu", body),
   browserResize: (id: string, width: number, height: number) =>
     call<BrowserState>("POST", p(id) + "/browser/resize", { width, height }),
-  browserTeach: (id: string, action: "start" | "stop" | "cancel") =>
-    call<{ browser: BrowserState; steps: BrowserTeachStep[] }>("POST", p(id) + "/browser/teach", { action }),
   setProjectBrowserProfile: (id: string, profileId: string) =>
     call<{ profile: BrowserProfileView; browser: BrowserState }>("POST", p(id) + "/browser/profile", { profileId }),
   browserProfiles: () => call<{ profiles: BrowserProfileView[] }>("GET", r("/api/browser/profiles")),
@@ -147,6 +149,10 @@ export const server = {
     call<{ ok: boolean; profiles: BrowserProfileView[] }>("DELETE", r("/api/browser/profiles/") + encodeURIComponent(id)),
   extensionStatus: () => call<ExtensionStatus>("GET", r("/api/browser/extension")),
   extensionRotateToken: () => call<ExtensionStatus>("POST", r("/api/browser/extension/rotate"), {}),
+  extensionOpenFolder: (openChrome = false) =>
+    call<{ ok: boolean; extensionPath: string; chromeOpened?: boolean; chromeError?: string }>("POST", r("/api/browser/extension/open"), { openChrome }),
+  openExternal: (url: string, preferChrome = true) =>
+    call<Ok>("POST", "/api/open-external", { url, preferChrome }),
   reveal: (id: string, name: string, folder: boolean) => call<Ok>("POST", p(id) + "/reveal", { name, folder }),
   state: () => call<StateResponse>("GET", r("/api/state")),
   project: (id: string) => call<Snapshot>("GET", p(id)),
@@ -192,10 +198,6 @@ export const server = {
   setApprovals: (mode: string) => call<InfoResponse>("POST", r("/api/approvals"), { mode }),
   setExecutionMode: (mode: string) => call<InfoResponse>("POST", r("/api/execution"), { mode }),
   setYolo: (on: boolean) => call<InfoResponse>("POST", r("/api/yolo"), { on }),
-  connections: () => call<{ connections: Connection[] | null }>("GET", r("/api/connections")),
-  connectionDetails: () => call<{ connections: ConnectionDetail[] }>("GET", r("/api/connections/details")),
-  saveConnections: (values: Record<string, string>) => call<{ connections: ConnectionDetail[]; info: Info }>("POST", r("/api/connections"), { values }),
-  testConnection: (service: string, resource?: string) => call<{ ok: boolean; message: string }>("POST", r("/api/connections/test"), { service, resource }),
   memories: () => call<{ memories: MemoryEntry[] }>("GET", r("/api/memories")),
   addMemory: (scope: "memory" | "user" | "site", text: string, host?: string) =>
     call<MemoryEntry>("POST", r("/api/memories"), host ? { scope, host, text } : { scope, text }),
@@ -226,4 +228,106 @@ export const server = {
   disconnectServer: (id: string) => call<Ok>("POST", "/api/servers/" + encodeURIComponent(id) + "/disconnect"),
   installServer: (id: string, secrets: { password?: string; passphrase?: string; trust?: string } = {}) =>
     call<ConnectResult & { output?: string }>("POST", "/api/servers/" + encodeURIComponent(id) + "/install", secrets),
+  marketplaceCatalog: () => call<MarketplaceCatalogResponse>("GET", r("/api/marketplace/catalog")),
+  marketplaceState: () => call<MarketplaceStateResponse>("GET", r("/api/marketplace/state")),
+  marketplaceConnectApp: (
+    id: string,
+    payload: {
+      mode: "connector" | "mcp";
+      values?: Record<string, string>;
+      name?: string;
+      target?: string;
+      args?: string[];
+      env?: Record<string, string>;
+      replaceKey?: string;
+      test?: boolean;
+    },
+  ) => call<MarketplaceStateResponse>("POST", r("/api/marketplace/apps/") + encodeURIComponent(id) + "/connect", payload),
+  marketplaceTestApp: (id: string, payload: { mode?: "connector" | "mcp"; key?: string; resource?: string } = {}) =>
+    call<{ ok: boolean; message: string; plugin?: Plugin }>("POST", r("/api/marketplace/apps/") + encodeURIComponent(id) + "/test", payload),
+  marketplaceEnableApp: (id: string, payload: { key?: string; on: boolean }) =>
+    call<MarketplaceStateResponse>("POST", r("/api/marketplace/apps/") + encodeURIComponent(id) + "/enable", payload),
+  marketplaceDisconnectApp: (id: string, payload: { mode?: "connector" | "mcp"; key?: string } = {}) =>
+    call<MarketplaceStateResponse>("POST", r("/api/marketplace/apps/") + encodeURIComponent(id) + "/disconnect", payload),
+  marketplaceOAuthStart: (id: string, url?: string) =>
+    call<{ oauthSupported: boolean; authUrl?: string; state?: string; error?: string }>(
+      "POST",
+      r("/api/marketplace/apps/") + encodeURIComponent(id) + "/oauth/start",
+      { url: url || "", origin: window.location.origin },
+    ),
+  marketplaceOAuthStatus: (id: string, state: string) =>
+    call<{
+      status: "pending" | "done" | "error" | "expired";
+      slug: string;
+      error?: string;
+      pluginKey?: string;
+      tools?: string[];
+      username?: string;
+      userCode?: string;
+      verificationUri?: string;
+      statePayload?: MarketplaceStateResponse;
+    }>("GET", r("/api/marketplace/apps/") + encodeURIComponent(id) + "/oauth/status?state=" + encodeURIComponent(state)),
+  marketplaceOAuthComplete: (redirectUrl: string) =>
+    call<MarketplaceStateResponse>("POST", r("/api/marketplace/oauth/complete"), { redirectUrl }),
+  marketplaceGitHubAuthInfo: () =>
+    call<{ deviceFlowAvailable: boolean; ghAvailable: boolean }>("GET", r("/api/marketplace/apps/github/auth-info")),
+  marketplaceGitHubDeviceStart: (clientId?: string) =>
+    call<{ state: string; userCode: string; verificationUri: string; expiresIn: number; interval: number }>(
+      "POST",
+      r("/api/marketplace/apps/github/device/start"),
+      clientId ? { clientId } : {},
+    ),
+  marketplaceGitHubImportCLI: () =>
+    call<MarketplaceStateResponse & { username?: string }>("POST", r("/api/marketplace/apps/github/gh-import"), {}),
+  marketplaceInstallSkill: (payload: { slug?: string; name?: string; description?: string; category?: string; instructions?: string }) =>
+    call<MarketplaceStateResponse>("POST", r("/api/marketplace/skills/install"), payload),
+  marketplaceTelegramDeploy: (payload: {
+    serverId?: string;
+    name?: string;
+    host: string;
+    user?: string;
+    port?: number;
+    key?: string;
+    password?: string;
+    passphrase?: string;
+    trust?: string;
+    botToken: string;
+    owners: string;
+    apiBase?: string;
+    syncLlm?: boolean;
+    saveLocal?: boolean;
+  }) => call<TelegramRemoteDeployResponse>("POST", r("/api/marketplace/apps/telegram/remote-deploy"), payload),
+  marketplaceTelegramAction: (payload: {
+    id: string;
+    action: "check" | "restart" | "remove";
+    password?: string;
+    passphrase?: string;
+    trust?: string;
+  }) => call<TelegramRemoteDeployResponse>("POST", r("/api/marketplace/apps/telegram/remote-action"), payload),
 };
+
+export async function openExternalUrl(rawUrl: string, preferChrome = true): Promise<void> {
+  const url = String(rawUrl || "").trim();
+  if (!url) return;
+  const native = (window as { macronOpen?: (u: string) => Promise<void> }).macronOpen;
+  if (native && !preferChrome && /^(https?:|mailto:)/i.test(url)) {
+    try {
+      await native(url);
+      return;
+    } catch {
+      // fall back to HTTP endpoint
+    }
+  }
+  try {
+    await call<Ok>("POST", "/api/open-external", { url, preferChrome });
+    return;
+  } catch {
+    if (native && /^(https?:|mailto:)/i.test(url)) {
+      await native(url).catch(() => undefined);
+      return;
+    }
+    if (/^https?:/i.test(url)) {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  }
+}

@@ -462,19 +462,7 @@ func TestBrowserOpenBotEndToEnd(t *testing.T) {
 		t.Fatalf("live run_script failed: err=%v out=%s", err, scriptOut)
 	}
 
-	// 6. Verify Teach a Task records clicks & redacts password field without recording typed secrets
-	if _, _, err := reg.BrowserTeach(ctx, sess, "start"); err != nil {
-		t.Fatalf("BrowserTeach start: %v", err)
-	}
-	if err := reg.BrowserInput(ctx, sess, BrowserInputEvent{Type: "click", X: 250, Y: 140, Button: "left", ClickCount: 1}); err != nil {
-		t.Fatalf("teach click: %v", err)
-	}
-	_, teachSteps, err := reg.BrowserTeach(ctx, sess, "stop")
-	if err != nil || len(teachSteps) == 0 {
-		t.Fatalf("BrowserTeach stop: err=%v steps=%+v", err, teachSteps)
-	}
-
-	// 7. Verify Challenge Detection -> Instant Takeover (NO CAPTCHA solving!)
+	// 6. Verify Challenge Detection -> Instant Takeover (NO CAPTCHA solving!)
 	chalArgs, _ := json.Marshal(map[string]any{"url": "challenge.html"})
 	chalOut, err := reg.Execute(ctx, sess, ToolBrowser, string(chalArgs))
 	if err != nil {

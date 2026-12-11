@@ -518,84 +518,6 @@ CURSOR_PROBE_JS = r"""
 }
 """
 
-TEACH_INSTALL_JS = r"""
-() => {
-  if (window.__macronTeachInstalled) return;
-  window.__macronTeachInstalled = true;
-
-  const SENSITIVE = /(password|passwd|passcode|pwd|one[-_ ]?time|otp|2fa|mfa|totp|cvv|cvc|csc|cc[-_ ]?(number|exp|csc|code)|card[-_ ]?(num|number|code)|credit[-_ ]?card|security[-_ ]?code|\bpin\b|secret|private[-_ ]?key|ssn)/i;
-
-  const isSensitive = (el) => {
-    if (!el) return false;
-    const t = (el.type || "").toLowerCase();
-    if (t === "password") return true;
-    const sig = [
-      el.getAttribute("autocomplete") || "",
-      el.getAttribute("name") || "",
-      el.id || "",
-      el.getAttribute("aria-label") || "",
-      el.getAttribute("placeholder") || "",
-    ].join(" ");
-    return SENSITIVE.test(sig);
-  };
-
-  const labelOf = (el) => {
-    if (!el) return "";
-    const aria = el.getAttribute("aria-label");
-    if (aria) return aria.trim().slice(0, 70);
-    if (el.id) {
-      try {
-        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (lbl && lbl.innerText) return lbl.innerText.trim().slice(0, 70);
-      } catch {}
-    }
-    const txt = (el.innerText || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || "").replace(/\s+/g, " ").trim();
-    return txt.slice(0, 70);
-  };
-
-  document.addEventListener("click", (e) => {
-    if (!window.__macronTeachActive) return;
-    const el = e.target && e.target.closest
-      ? e.target.closest("a[href], button, input, select, textarea, [role='button'], [role='link'], [role='tab'], [role='menuitem'], summary")
-      : e.target;
-    if (!el || (el.closest && el.closest("[data-macron-overlay]"))) return;
-    const sensitive = isSensitive(el);
-    const tag = el.tagName ? el.tagName.toLowerCase() : "element";
-    const role = (el.getAttribute && el.getAttribute("role")) || tag;
-    const lbl = sensitive ? "[sensitive field — ask user]" : (labelOf(el) || tag);
-    if (typeof window.__macronTeachEmit === "function") {
-      window.__macronTeachEmit({
-        kind: tag === "input" || tag === "textarea" ? "focus_field" : "click",
-        role,
-        label: lbl,
-        sensitive,
-        url: location.href,
-      });
-    }
-  }, true);
-
-  document.addEventListener("change", (e) => {
-    if (!window.__macronTeachActive) return;
-    const el = e.target;
-    if (!el || !el.tagName) return;
-    const tag = el.tagName.toLowerCase();
-    const sensitive = isSensitive(el);
-    const lbl = sensitive ? "[sensitive field — ask user]" : (labelOf(el) || tag);
-    if (typeof window.__macronTeachEmit === "function") {
-      if (tag === "select") {
-        const opt = el.options && el.selectedIndex >= 0 ? (el.options[el.selectedIndex].text || "").trim().slice(0, 50) : "";
-        window.__macronTeachEmit({ kind: "select", role: "combobox", label: lbl, option: opt, sensitive: false, url: location.href });
-      } else if (tag === "input" && (el.type === "checkbox" || el.type === "radio")) {
-        window.__macronTeachEmit({ kind: el.checked ? "check" : "uncheck", role: el.type, label: lbl, sensitive: false, url: location.href });
-      } else {
-        // NEVER record typed text values!
-        window.__macronTeachEmit({ kind: "fill", role: "textbox", label: lbl, sensitive, url: location.href });
-      }
-    }
-  }, true);
-}
-"""
-
 CURSOR_SHOW_JS = r"""
 ([x, y, clicking]) => {
   if (!document.documentElement) return;
@@ -820,12 +742,6 @@ class Daemon:
         self.current_cursor = "default"
         self.last_cursor_probe = 0.0
 
-        # Teach a Task recorder
-        self.teaching = False
-        self.teach_started_at = 0
-        self.teach_steps = []
-        self.teach_last_url = ""
-
         # Tab lifecycle: freeze after 2m idle, sleep after 15m when >3 tabs
         self.tab_last_used = {}  # id(page) -> monotonic timestamp
         self.frozen_tabs = set()  # id(page)
@@ -901,10 +817,8 @@ class Daemon:
 
         self.ctx = await self.browser.new_context(**opts)
         await async_apply_hygiene(self.ctx, self.locale)
-        await self.ctx.add_init_script(TEACH_INSTALL_JS)
         try:
             await self.ctx.expose_binding("__macronClipboardEmit", lambda _src, txt: self._on_page_clipboard(txt))
-            await self.ctx.expose_binding("__macronTeachEmit", lambda _src, ev: self._on_teach_event(ev))
         except Exception:
             pass
         self.ctx.set_default_timeout(self.timeout_ms)
@@ -929,48 +843,6 @@ class Daemon:
         s = str(txt or "").strip()
         if s:
             emit({"event": "clipboard", "text": s[:16000]})
-
-    def _on_teach_event(self, ev):
-        if not self.teaching or not isinstance(ev, dict):
-            return
-        if len(self.teach_steps) >= 80:
-            return
-        kind = str(ev.get("kind") or "click")
-        role = str(ev.get("role") or "element")
-        label = str(ev.get("label") or "").strip()
-        sensitive = bool(ev.get("sensitive"))
-        url = str(ev.get("url") or "")
-
-        if kind == "focus_field":
-            # Avoid noisy click-before-fill duplicate; only keep if sensitive so user sees placeholder.
-            if not sensitive:
-                return
-            desc = "Pause for user input on [sensitive field — ask user]"
-        elif kind == "fill":
-            if sensitive:
-                desc = "Pause for user input on [sensitive field — ask user]"
-            else:
-                desc = f'Fill field "{label}" (value provided at runtime)'
-        elif kind == "select":
-            opt = str(ev.get("option") or "")
-            desc = f'Select "{opt}" in "{label}"'
-        elif kind in ("check", "uncheck"):
-            desc = f'{kind.capitalize()} {role} "{label}"'
-        else:
-            desc = f'Click {role} "{label}"'
-
-        if self.teach_steps and self.teach_steps[-1].get("description") == desc:
-            return
-        step = {
-            "index": len(self.teach_steps) + 1,
-            "kind": kind,
-            "description": desc,
-            "url": url,
-            "sensitive": sensitive,
-            "at": int(time.time() * 1000),
-        }
-        self.teach_steps.append(step)
-        self._schedule_state_emit(0.05)
 
     def _watch_page(self, page):
         pid = id(page)
@@ -1062,11 +934,6 @@ class Daemon:
     async def _on_dom_ready(self, page):
         if page is None or page.is_closed():
             return
-        if self.teaching:
-            try:
-                await page.evaluate("() => { window.__macronTeachActive = true; }")
-            except Exception:
-                pass
         # Background Reject-only cookie banner refuser (up to 15s, stops on Takeover).
         asyncio.create_task(self._refuse_consent_bg(page))
 
@@ -1133,18 +1000,6 @@ class Daemon:
 
     def _on_frame_navigated(self, page, frame):
         if page is self.active_page and frame is page.main_frame:
-            if self.teaching:
-                u = frame.url or ""
-                if u and u != "about:blank" and u != self.teach_last_url and len(self.teach_steps) < 80:
-                    self.teach_last_url = u
-                    self.teach_steps.append({
-                        "index": len(self.teach_steps) + 1,
-                        "kind": "navigate",
-                        "description": f"Navigate to {u}",
-                        "url": u,
-                        "sensitive": False,
-                        "at": int(time.time() * 1000),
-                    })
             self._schedule_state_emit(0.08)
 
     async def _on_page_closed(self, page):
@@ -1444,9 +1299,6 @@ class Daemon:
             "cursor": self.current_cursor,
             "challenge": self.challenge if self.challenge.get("status") != "none" else None,
             "dialog": dlg_view,
-            "teaching": self.teaching,
-            "teach_started_at": self.teach_started_at,
-            "teach_steps": self.teach_steps,
             "profile": {
                 "id": self.profile_id,
                 "name": self.profile_name,
@@ -1751,51 +1603,6 @@ class Daemon:
         if op in ("back", "forward", "reload"):
             return await self.handle_nav({"action": op})
         return {"ok": True}
-
-    async def handle_teach(self, msg):
-        action = (msg.get("action") or "").lower()
-        page = self.active_page
-        if action == "start":
-            self.teaching = True
-            self.teach_started_at = int(time.time() * 1000)
-            self.teach_steps = []
-            self.teach_last_url = page.url if (page and not page.is_closed()) else ""
-            if self.teach_last_url and self.teach_last_url != "about:blank":
-                self.teach_steps.append({
-                    "index": 1,
-                    "kind": "navigate",
-                    "description": f"Start on {self.teach_last_url}",
-                    "url": self.teach_last_url,
-                    "sensitive": False,
-                    "at": self.teach_started_at,
-                })
-            if self.ctx is not None:
-                for p in self.ctx.pages:
-                    if not p.is_closed():
-                        try:
-                            await p.evaluate("() => { window.__macronTeachActive = true; }")
-                        except Exception:
-                            pass
-            st = await self.emit_state()
-            return {"ok": True, "result": {"teaching": True, "steps": self.teach_steps}, "state": st}
-
-        if action in ("stop", "cancel"):
-            steps = list(self.teach_steps) if action == "stop" else []
-            self.teaching = False
-            self.teach_started_at = 0
-            self.teach_steps = []
-            self.teach_last_url = ""
-            if self.ctx is not None:
-                for p in self.ctx.pages:
-                    if not p.is_closed():
-                        try:
-                            await p.evaluate("() => { window.__macronTeachActive = false; }")
-                        except Exception:
-                            pass
-            st = await self.emit_state()
-            return {"ok": True, "result": {"teaching": False, "steps": steps}, "state": st}
-
-        return {"ok": False, "error": f"unknown teach action {action!r}"}
 
     async def handle_nav(self, msg):
         action = (msg.get("action") or "").lower()
@@ -2709,13 +2516,6 @@ async def run_daemon():
 
                 if op == "context_menu":
                     res = await daemon.handle_context_menu(msg)
-                    if msg_id is not None:
-                        res["id"] = msg_id
-                        emit(res)
-                    continue
-
-                if op == "teach":
-                    res = await daemon.handle_teach(msg)
                     if msg_id is not None:
                         res["id"] = msg_id
                         emit(res)

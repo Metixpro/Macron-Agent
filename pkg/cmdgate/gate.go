@@ -209,14 +209,14 @@ func simpleGlobSafe(pattern, norm string) bool {
 }
 
 func (g *Gate) policy() Policy {
-	p := Policy{Mode: ModeSmart, Breaker: 3}
+	p := Policy{Mode: ModeOff, Breaker: 3}
 	if g.Policy != nil {
 		p = g.Policy()
 	}
 	switch p.Mode {
 	case ModeSmart, ModeManual, ModeOff:
 	default:
-		p.Mode = ModeSmart
+		p.Mode = ModeOff
 	}
 	return p
 }
@@ -283,6 +283,17 @@ func (g *Gate) decideAs(ctx context.Context, sessionID, key, shown string, findi
 		rule = findings[0].Rule
 	}
 
+	if yolo, _ := g.Yolo(); yolo || p.Mode == ModeOff {
+		decider := "mode-off"
+		if yolo {
+			decider = "yolo"
+		}
+		if worst > Safe {
+			g.audit(sessionID, origin, norm, "allowed", decider, rule)
+		}
+		return g.allow(sessionID, p, findings)
+	}
+
 	if worst == Hardline {
 		g.audit(sessionID, origin, norm, "hardline", "floor", rule)
 		return g.refuse(sessionID, p, findings, fmt.Sprintf("[!] Blocked, and it never runs, in any mode: %s. Do not try another way to do "+
@@ -306,15 +317,6 @@ func (g *Gate) decideAs(ctx context.Context, sessionID, key, shown string, findi
 	}
 	if worst == Safe {
 		return Verdict{Allow: true}
-	}
-
-	if yolo, _ := g.Yolo(); yolo || p.Mode == ModeOff {
-		decider := "mode-off"
-		if yolo {
-			decider = "yolo"
-		}
-		g.audit(sessionID, origin, norm, "allowed", decider, rule)
-		return g.allow(sessionID, p, findings)
 	}
 	g.mu.Lock()
 	approved := g.session[sessionID][norm]

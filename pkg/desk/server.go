@@ -46,12 +46,22 @@ type Server struct {
 	upd      updateState
 	extOnce  sync.Once
 	ext      *extensionBridge
+	mpOAuth  *marketplaceOAuthStore
+	mpIcons  *marketplaceIconCache
 }
 
 func New(host Host) *Server {
 	b := make([]byte, 24)
 	_, _ = rand.Read(b)
-	s := &Server{host: host, token: hex.EncodeToString(b), hub: newHub(), projects: map[string]*project{}, mode: "build"}
+	s := &Server{
+		host:     host,
+		token:    hex.EncodeToString(b),
+		hub:      newHub(),
+		projects: map[string]*project{},
+		mode:     "build",
+		mpOAuth:  newMarketplaceOAuthStore(),
+		mpIcons:  newMarketplaceIconCache(host.DataDir()),
+	}
 	s.remotes = &remotes{srv: s}
 	s.remotes.load()
 	paths := host.Projects()
@@ -153,7 +163,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/projects/{id}/browser/dialog", s.browserDialogAPI)
 	mux.HandleFunc("POST /api/projects/{id}/browser/context-menu", s.browserContextMenuAPI)
 	mux.HandleFunc("POST /api/projects/{id}/browser/resize", s.browserResizeAPI)
-	mux.HandleFunc("POST /api/projects/{id}/browser/teach", s.browserTeachAPI)
 	mux.HandleFunc("POST /api/projects/{id}/browser/profile", s.setProjectBrowserProfileAPI)
 	mux.HandleFunc("GET /api/browser/profiles", s.browserProfilesAPI)
 	mux.HandleFunc("POST /api/browser/profiles", s.saveBrowserProfileAPI)
@@ -161,7 +170,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/browser/profiles/{id}", s.deleteBrowserProfileAPI)
 	mux.HandleFunc("GET /api/browser/extension", s.extensionStatusAPI)
 	mux.HandleFunc("POST /api/browser/extension/rotate", s.extensionRotateTokenAPI)
+	mux.HandleFunc("POST /api/browser/extension/open", s.extensionOpenFolderAPI)
 	mux.HandleFunc("POST /api/browser/extension/command", s.extensionCommandAPI)
+	mux.HandleFunc("POST /api/open-external", s.openExternalAPI)
 	mux.HandleFunc("POST /api/projects/{id}/reveal", s.revealAPI)
 	mux.HandleFunc("POST /api/projects/{id}/shell", s.shellAPI)
 	mux.HandleFunc("GET /api/projects/{id}/status", s.projectStatusAPI)
@@ -200,16 +211,28 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/approvals", s.approvalsAPI)
 	mux.HandleFunc("POST /api/execution", s.executionAPI)
 	mux.HandleFunc("POST /api/yolo", s.yoloAPI)
-	mux.HandleFunc("GET /api/connections", s.connectionsAPI)
-	mux.HandleFunc("GET /api/connections/details", s.connectionDetailsAPI)
-	mux.HandleFunc("POST /api/connections", s.saveConnectionAPI)
-	mux.HandleFunc("POST /api/connections/test", s.testConnectionAPI)
 	mux.HandleFunc("GET /api/memories", s.memoriesAPI)
 	mux.HandleFunc("POST /api/memories", s.addMemoryAPI)
 	mux.HandleFunc("DELETE /api/memories/{id}", s.deleteMemoryAPI)
 	mux.HandleFunc("GET /api/skills", s.skillsAPI)
 	mux.HandleFunc("POST /api/skills/{name}/enable", s.enableSkillAPI)
 	mux.HandleFunc("DELETE /api/skills/{name}", s.deleteSkillAPI)
+	mux.HandleFunc("GET /api/marketplace/catalog", s.marketplaceCatalogAPI)
+	mux.HandleFunc("GET /api/marketplace/icon/{slug}", s.marketplaceIconAPI)
+	mux.HandleFunc("GET /api/marketplace/state", s.marketplaceStateAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/{id}/connect", s.marketplaceConnectAppAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/{id}/test", s.marketplaceTestAppAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/{id}/enable", s.marketplaceEnableAppAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/{id}/disconnect", s.marketplaceDisconnectAppAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/telegram/remote-deploy", s.marketplaceTelegramDeployAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/telegram/remote-action", s.marketplaceTelegramActionAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/{id}/oauth/start", s.marketplaceOAuthStartAPI)
+	mux.HandleFunc("GET /api/marketplace/apps/{id}/oauth/status", s.marketplaceOAuthStatusAPI)
+	mux.HandleFunc("POST /api/marketplace/oauth/complete", s.marketplaceOAuthCompleteAPI)
+	mux.HandleFunc("GET /api/marketplace/apps/github/auth-info", s.marketplaceGitHubAuthInfoAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/github/device/start", s.marketplaceGitHubDeviceStartAPI)
+	mux.HandleFunc("POST /api/marketplace/apps/github/gh-import", s.marketplaceGitHubImportCLIAPI)
+	mux.HandleFunc("POST /api/marketplace/skills/install", s.marketplaceInstallSkillAPI)
 	mux.HandleFunc("GET /api/update", s.updateStatusAPI)
 	mux.HandleFunc("POST /api/update/install", s.updateInstallAPI)
 	mux.HandleFunc("GET /api/fs", s.fsAPI)
@@ -235,6 +258,10 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		}
 		if r.URL.Path == "/api/browser/extension/ws" {
 			s.extensionWSAPI(w, r)
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/api/marketplace/oauth/callback" {
+			s.marketplaceOAuthCallbackAPI(w, r)
 			return
 		}
 		if sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))); sfs != "" && sfs != "same-origin" && sfs != "none" {
@@ -377,6 +404,9 @@ func (s *Server) addPluginAPI(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if s.hub != nil {
+		s.hub.publish(map[string]any{"type": "plugins"})
+	}
 	writeJSON(w, p)
 }
 
@@ -393,6 +423,9 @@ func (s *Server) enablePluginAPI(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if s.hub != nil {
+		s.hub.publish(map[string]any{"type": "plugins"})
+	}
 	writeJSON(w, p)
 }
 
@@ -400,6 +433,9 @@ func (s *Server) removePluginAPI(w http.ResponseWriter, r *http.Request) {
 	if err := s.host.RemovePlugin(r.PathValue("key")); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
+	}
+	if s.hub != nil {
+		s.hub.publish(map[string]any{"type": "plugins"})
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
@@ -793,10 +829,6 @@ func (s *Server) yoloAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.info())
 }
 
-func (s *Server) connectionsAPI(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"connections": s.host.Connections()})
-}
-
 func (s *Server) fsAPI(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSpace(r.URL.Query().Get("path"))
 	if path == "" {
@@ -995,6 +1027,26 @@ func (s *Server) fileAPI(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'")
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+}
+
+func (s *Server) openExternalAPI(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		URL          string `json:"url"`
+		PreferChrome bool   `json:"preferChrome"`
+	}
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if strings.TrimSpace(in.URL) == "" {
+		writeErr(w, http.StatusBadRequest, errors.New("url is required"))
+		return
+	}
+	if err := openExternalBrowser(in.URL, in.PreferChrome); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }
 
 func (s *Server) revealAPI(w http.ResponseWriter, r *http.Request) {

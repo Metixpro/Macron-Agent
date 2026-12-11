@@ -833,6 +833,8 @@ func (p *project) run(ctx context.Context, cancel context.CancelFunc, done chan 
 		out = append(out, p.appendLocked(Block{Kind: "error", Text: title, Summary: hint, Output: err.Error()}))
 	case answer != "":
 		out = append(out, p.appendLocked(Block{Kind: "assistant", Text: answer}))
+	case partial != "":
+		out = append(out, p.appendLocked(Block{Kind: "assistant", Text: partial}))
 	}
 	if plan := p.live.Plan; len(plan) > 0 {
 		raw, _ := json.Marshal(plan)

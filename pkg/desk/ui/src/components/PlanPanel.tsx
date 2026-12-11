@@ -346,7 +346,7 @@ export function PlanPanel() {
           onClick={() => setRightTab("activity")}
         >
           <Icon name="activity" size={12} />
-          <span>{t("Activity")}</span>
+          <span className="ps-tab-label">{t("Activity")}</span>
         </button>
         {hasPlan && (
           <button
@@ -357,7 +357,7 @@ export function PlanPanel() {
             onClick={() => setRightTab("plan")}
           >
             <Icon name="steps" size={12} />
-            <span>{t("Plan")}</span>
+            <span className="ps-tab-label">{t("Plan")}</span>
             <span className="ps-badge" dir="ltr">
               {done}/{plan.length}
             </span>
@@ -371,7 +371,7 @@ export function PlanPanel() {
           onClick={() => setRightTab("browser")}
         >
           <Icon name="globe" size={12} />
-          <span>{t("Browser")}</span>
+          <span className="ps-tab-label">{t("Browser")}</span>
           {browserView?.open && <span className={"br-live-dot" + (browserView.agentActive ? " active" : "")} aria-hidden="true" />}
         </button>
         <button
@@ -382,7 +382,7 @@ export function PlanPanel() {
           onClick={() => setRightTab("changes")}
         >
           <Icon name="gitBranch" size={12} />
-          <span>{t("Changes")}</span>
+          <span className="ps-tab-label">{t("Changes")}</span>
           {dirtyCount > 0 && (
             <span className="ps-badge" dir="ltr">
               {dirtyCount}

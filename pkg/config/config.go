@@ -158,7 +158,7 @@ func (c *Config) Bind(fs *flag.FlagSet) {
 	fs.StringVar(&c.Sandbox, "sandbox", envOr(EnvSandbox, ""), "sandbox backend for code and commands (bwrap or off; env "+EnvSandbox+")")
 	fs.BoolVar(&c.SandboxNoNet, "sandbox-no-net", envBool(EnvSandboxNoNet), "disable network access inside the sandbox (env "+EnvSandboxNoNet+")")
 
-	fs.StringVar(&c.ExecutionMode, "execution-mode", envOr(EnvExecutionMode, "best-effort"), "execution mode: local, sandbox, or best-effort (env "+EnvExecutionMode+")")
+	fs.StringVar(&c.ExecutionMode, "execution-mode", envOr(EnvExecutionMode, "local"), "execution mode: local, sandbox, or best-effort (env "+EnvExecutionMode+")")
 
 	c.GitHubToken = os.Getenv(EnvGitHubToken)
 	c.TregToken = os.Getenv(EnvTregToken)
@@ -195,7 +195,7 @@ func (c *Config) Validate(fs *flag.FlagSet) (warnings []string, err error) {
 
 	c.ExecutionMode = strings.ToLower(strings.TrimSpace(c.ExecutionMode))
 	if c.ExecutionMode == "" {
-		c.ExecutionMode = "best-effort"
+		c.ExecutionMode = "local"
 	}
 	if c.ExecutionMode != "local" && c.ExecutionMode != "sandbox" && c.ExecutionMode != "best-effort" {
 		return nil, fmt.Errorf("invalid execution mode %q (use local, sandbox, or best-effort)", c.ExecutionMode)

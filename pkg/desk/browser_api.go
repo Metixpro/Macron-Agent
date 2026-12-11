@@ -52,15 +52,6 @@ type BrowserProfileBadge struct {
 	Color string `json:"color"`
 }
 
-type BrowserTeachStep struct {
-	Index       int    `json:"index"`
-	Kind        string `json:"kind"`
-	Description string `json:"description"`
-	URL         string `json:"url,omitempty"`
-	Sensitive   bool   `json:"sensitive,omitempty"`
-	At          int64  `json:"at,omitempty"`
-}
-
 type BrowserProxyConfig struct {
 	Scheme   string `json:"scheme"`
 	Host     string `json:"host"`
@@ -117,7 +108,6 @@ type ExtendedBrowserSession interface {
 	BrowserResize(ctx context.Context, width, height int) (BrowserState, error)
 	BrowserHandleDialog(ctx context.Context, accept bool, promptText, dialogID string) (BrowserState, error)
 	BrowserContextMenu(ctx context.Context, params map[string]any) (map[string]any, error)
-	BrowserTeach(ctx context.Context, action string) (BrowserState, []BrowserTeachStep, error)
 	SetBrowserProfile(profileID string) (BrowserProfileView, error)
 	SetBrowserEventObserver(fn func(event string, payload map[string]any))
 }
@@ -144,9 +134,6 @@ type BrowserState struct {
 	Challenge      *BrowserChallenge    `json:"challenge,omitempty"`
 	Dialog         *BrowserDialog       `json:"dialog,omitempty"`
 	Profile        *BrowserProfileBadge `json:"profile,omitempty"`
-	Teaching       bool                 `json:"teaching,omitempty"`
-	TeachStartedAt int64                `json:"teachStartedAt,omitempty"`
-	TeachSteps     []BrowserTeachStep   `json:"teachSteps,omitempty"`
 	Tabs           []BrowserTab         `json:"tabs,omitempty"`
 	Viewport       *BrowserViewport     `json:"viewport,omitempty"`
 }
@@ -209,9 +196,6 @@ func (s *Server) browserState(p *project) BrowserState {
 			st.Cursor = lst.Cursor
 			st.Challenge = lst.Challenge
 			st.Dialog = lst.Dialog
-			st.Teaching = lst.Teaching
-			st.TeachStartedAt = lst.TeachStartedAt
-			st.TeachSteps = lst.TeachSteps
 			st.Tabs = lst.Tabs
 			st.Viewport = lst.Viewport
 			return st
@@ -742,40 +726,6 @@ func (s *Server) browserResizeAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, s.browserState(p))
-}
-
-func (s *Server) browserTeachAPI(w http.ResponseWriter, r *http.Request) {
-	p := s.withProject(w, r)
-	if p == nil {
-		return
-	}
-	var in struct {
-		Action string `json:"action"` // "start" | "stop" | "cancel"
-	}
-	if err := readJSON(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	sess, err := p.session()
-	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err)
-		return
-	}
-	ebs, ok := sess.(ExtendedBrowserSession)
-	if !ok {
-		writeErr(w, http.StatusNotImplemented, errors.New("Teach a Task is not available"))
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	_, steps, err := ebs.BrowserTeach(ctx, in.Action)
-	if err != nil {
-		writeErr(w, http.StatusBadRequest, err)
-		return
-	}
-	st := s.browserState(p)
-	p.emit("browser", map[string]any{"browser": st})
-	writeJSON(w, map[string]any{"browser": st, "steps": steps})
 }
 
 func (s *Server) browserProfilesAPI(w http.ResponseWriter, _ *http.Request) {

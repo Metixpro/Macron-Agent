@@ -14,6 +14,7 @@ import {
   initProject,
   newChat,
   openDialog,
+  openMarketplace,
   openSettings,
   runShell,
   saveDraft,
@@ -50,6 +51,8 @@ const COMMANDS: Command[] = [
   { name: "/changes", hint: "View git changes and diff", run: () => toggleChanges(true) },
   { name: "/execution", hint: "Switch execution isolation mode", run: () => openSettings("execution") },
   { name: "/open", hint: "Open another folder", run: () => openDialog({ kind: "folder" }) },
+  { name: "/marketplace", hint: "Browse Apps and Skills", run: () => openMarketplace("apps") },
+  { name: "/apps", hint: "Connect GitHub, Telegram, Stripe, and 270+ tools", run: () => openMarketplace("apps") },
   { name: "/settings", hint: "Approvals, providers and theme", run: () => openSettings("general") },
   { name: "/stop", hint: "Stop the current job", run: () => stop() },
 ];

@@ -4,8 +4,8 @@ import { server } from "../api";
 import { bytes } from "../format";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
-import { setState, useStore } from "../store";
-import type { ConnectionDetail, MemoryEntry, SkillView } from "../types";
+import { useStore } from "../store";
+import type { MemoryEntry, SkillView } from "../types";
 
 export function UpdatesSection() {
   const t = useT();
@@ -270,144 +270,6 @@ export function MemorySection() {
             </button>
           </div>
         ))}
-      </div>
-    </>
-  );
-}
-
-export function ConnectionsSection() {
-  const t = useT();
-  const [list, setList] = useState<ConnectionDetail[] | null>(null);
-  const [openId, setOpenId] = useState("");
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-  const [testingId, setTestingId] = useState("");
-  const [testResult, setTestResult] = useState<Record<string, { ok: boolean; message: string }>>({});
-
-  const load = () => {
-    server
-      .connectionDetails()
-      .then((r) => setList(r.connections || []))
-      .catch(() => setList([]));
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const toggleOpen = (id: string) => {
-    if (openId === id) {
-      setOpenId("");
-      setValues({});
-    } else {
-      setOpenId(id);
-      setValues({});
-    }
-  };
-
-  const runTest = async (id: string) => {
-    setTestingId(id);
-    try {
-      const res = await server.testConnection(id);
-      setTestResult((prev) => ({ ...prev, [id]: { ok: !!res.ok, message: res.message || "" } }));
-    } catch (e) {
-      setTestResult((prev) => ({ ...prev, [id]: { ok: false, message: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      setTestingId("");
-    }
-  };
-
-  const save = async (c: ConnectionDetail) => {
-    const patch: Record<string, string> = {};
-    for (const f of c.fields) {
-      if (Object.prototype.hasOwnProperty.call(values, f.key)) {
-        patch[f.key] = values[f.key];
-      }
-    }
-    if (!Object.keys(patch).length) {
-      setOpenId("");
-      return;
-    }
-    setSaving(true);
-    try {
-      const res = await server.saveConnections(patch);
-      setList(res.connections || []);
-      if (res.info) setState({ info: res.info });
-      setTestResult((prev) => {
-        const next = { ...prev };
-        delete next[c.id];
-        return next;
-      });
-      setOpenId("");
-      setValues({});
-    } catch (e) {
-      fail(e);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <>
-      <div className="set-group">{t("Connections")}</div>
-      <div className="set-list">
-        {list === null && <div className="empty-row">{t("Loading…")}</div>}
-        {(list || []).map((c) => {
-          const isOpen = openId === c.id;
-          const tr = testResult[c.id];
-          const isTesting = testingId === c.id;
-          return (
-            <div key={c.id} className="conn-wrap">
-              <div className="set-row static">
-                <span className={"state" + (tr ? (tr.ok ? " ok" : " bad") : c.ready ? " ok" : "")} />
-                <span className="grow">
-                  <span className="name">{c.name}</span>
-                  {c.capability && <span className="meta">{c.capability}</span>}
-                  {tr && (
-                    <span className={"meta " + (tr.ok ? "ok-text" : "bad-text")} dir="auto">
-                      {tr.ok ? "✓ " : "✗ "}
-                      {tr.message}
-                    </span>
-                  )}
-                </span>
-                <span className="meta">{c.ready ? t("Connected") : t("Not set up")}</span>
-                <button type="button" className="btn ghost sm" disabled={isTesting} onClick={() => runTest(c.id)}>
-                  {isTesting ? t("Testing…") : t("Test")}
-                </button>
-                <button type="button" className="btn ghost sm" onClick={() => toggleOpen(c.id)}>
-                  {isOpen ? t("Close") : t("Configure")}
-                </button>
-              </div>
-              {isOpen && (
-                <div className="conn-form">
-                  {c.fields.map((f) => (
-                    <label key={f.key} className="conn-field">
-                      <span className="conn-key" dir="ltr">
-                        {f.key} {f.set && <em className="set-ok">✓</em>}
-                      </span>
-                      <input
-                        type={f.secret ? "password" : "text"}
-                        dir="ltr"
-                        placeholder={f.set ? "•••••••• (leave blank to keep, or enter new value)" : f.default || f.purpose}
-                        value={values[f.key] ?? ""}
-                        onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      />
-                      {f.purpose && <span className="conn-hint">{f.purpose}</span>}
-                    </label>
-                  ))}
-                  <div className="conn-actions">
-                    <button type="button" className="btn ghost sm" disabled={isTesting} onClick={() => runTest(c.id)}>
-                      {isTesting ? t("Testing…") : t("Test")}
-                    </button>
-                    <button type="button" className="btn primary sm" disabled={saving} onClick={() => save(c)}>
-                      {saving ? t("Saving…") : t("Save")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
       </div>
     </>
   );

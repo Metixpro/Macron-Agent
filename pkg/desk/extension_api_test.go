@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,8 +21,15 @@ func TestChromeExtensionBridgeLifecycle(t *testing.T) {
 	srv.addr = strings.TrimPrefix(ts.URL, "http://")
 
 	st0 := srv.extBridge().status(srv.addr)
-	if st0.Connected || st0.PairingToken == "" {
+	if st0.Connected || st0.PairingToken == "" || st0.ExtensionPath == "" {
 		t.Fatalf("unexpected initial extension status: %+v", st0)
+	}
+	if _, err := os.Stat(filepath.Join(st0.ExtensionPath, "manifest.json")); err != nil {
+		t.Fatalf("expected materialized manifest.json: %v", err)
+	}
+	autoRaw, err := os.ReadFile(filepath.Join(st0.ExtensionPath, "autoconfig.json"))
+	if err != nil || !strings.Contains(string(autoRaw), st0.PairingToken) {
+		t.Fatalf("expected autoconfig.json with pairingToken: err=%v body=%s", err, string(autoRaw))
 	}
 
 	// 1. Reject invalid pairing token

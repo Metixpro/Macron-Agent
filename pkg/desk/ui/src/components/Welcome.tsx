@@ -99,7 +99,7 @@ function Hello({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
           Set up Macron
           <Icon name="arrowRight" size={15} />
         </button>
-        <button type="button" className="btn ghost" onClick={onSkip}>
+        <button type="button" className="btn big" onClick={onSkip}>
           I'll do it later
         </button>
       </div>
@@ -282,8 +282,8 @@ function Done({ onStart }: { onStart: () => void }) {
   const tips: [string, string][] = [
     [mod + " K", "Commands, models, workspaces and settings in one search"],
     [mod + " Shift P", "Plan mode: Macron plans first and changes nothing"],
-    ["This PC ▾", "Work on a server over SSH; Macron installs itself there"],
-    ["Settings", "Effort, context, Telegram, MCP servers and more"],
+    ["Marketplace", "Connect apps, Telegram, MCP servers and agent skills"],
+    ["Settings", "Models, approvals, StarBuddy themes and browser profiles"],
   ];
   return (
     <div className="welcome-card">
