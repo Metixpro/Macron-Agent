@@ -211,7 +211,9 @@ func openDB(path string) (*sql.DB, error) {
 		if err != nil {
 			return nil, fmt.Errorf("create %s: %w", path, err)
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			return nil, fmt.Errorf("close %s: %w", path, err)
+		}
 	}
 	db, err := sql.Open(driverName, sqliteDSN(path))
 	if err != nil {

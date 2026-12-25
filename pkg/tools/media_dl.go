@@ -78,22 +78,27 @@ func (r *Registry) detectDownloader() *DownloaderInfo {
 		}
 		return p
 	}
-	run := func(args ...string) string {
+	run := func(args ...string) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		out, _ := machine.Hide(exec.CommandContext(ctx, args[0], args[1:]...)).CombinedOutput()
-		return string(out)
+		out, err := machine.Hide(exec.CommandContext(ctx, args[0], args[1:]...)).CombinedOutput()
+		return string(out), err
 	}
 	if p := find("yt-dlp"); p != "" {
 		d.YtDlp = []string{p}
-	} else if py := find("python3"); py != "" && run(py, "-c", "import yt_dlp; print('ok')") == "ok\n" {
-		d.YtDlp = []string{py, "-m", "yt_dlp"}
+	} else if py := find("python3"); py != "" {
+		if out, err := run(py, "-c", "import yt_dlp; print('ok')"); err == nil && out == "ok\n" {
+			d.YtDlp = []string{py, "-m", "yt_dlp"}
+		}
 	}
 	if d.YtDlp != nil {
-		d.Version = strings.TrimSpace(firstLine(run(append(d.YtDlp, "--version")...)))
-		help := run(append(d.YtDlp, "--help")...)
-		for _, f := range []string{"--js-runtimes", "--remote-components"} {
-			d.flags[f] = strings.Contains(help, f)
+		if out, err := run(append(d.YtDlp, "--version")...); err == nil {
+			d.Version = strings.TrimSpace(firstLine(out))
+		}
+		if help, err := run(append(d.YtDlp, "--help")...); err == nil {
+			for _, f := range []string{"--js-runtimes", "--remote-components"} {
+				d.flags[f] = strings.Contains(help, f)
+			}
 		}
 	}
 
