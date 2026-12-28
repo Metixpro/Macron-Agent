@@ -14,6 +14,7 @@ const PROVIDERS: Provider[] = [
   { id: "anthropic", label: "Anthropic", about: "Claude models", url: "https://api.anthropic.com/v1/messages", key: true, keyAt: "https://console.anthropic.com/settings/keys" },
   { id: "gemini", label: "Google Gemini", about: "Gemini models, with a free tier", url: "https://generativelanguage.googleapis.com/v1beta/openai", key: true, keyAt: "https://aistudio.google.com/apikey" },
   { id: "openrouter", label: "OpenRouter", about: "Hundreds of models with one key", url: "https://openrouter.ai/api/v1", key: true, keyAt: "https://openrouter.ai/keys" },
+  { id: "trustedrouter", label: "TrustedRouter", about: "Models from many labs with one key", url: "https://api.trustedrouter.com/v1", key: true, keyAt: "https://trustedrouter.com/console/api-keys?utm_source=macron-agent" },
   { id: "deepseek", label: "DeepSeek", about: "Low-cost models", url: "https://api.deepseek.com/v1", key: true, keyAt: "https://platform.deepseek.com/api_keys" },
   { id: "ollama", label: "Ollama", about: "Runs on this PC, free, no key", url: "http://localhost:11434/v1", key: false, keyAt: "https://ollama.com/download", keyHint: "Install Ollama and pull a model first" },
   { id: "custom", label: "Other", about: "Any OpenAI-compatible address", url: "", key: true },

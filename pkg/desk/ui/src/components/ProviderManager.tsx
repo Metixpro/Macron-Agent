@@ -10,6 +10,7 @@ const PRESETS = [
   { id: "openai", label: "OpenAI", url: "https://api.openai.com/v1", api: "openai", key: true },
   { id: "anthropic", label: "Anthropic", url: "https://api.anthropic.com/v1/messages", api: "anthropic", key: true },
   { id: "openrouter", label: "OpenRouter", url: "https://openrouter.ai/api/v1", api: "openai", key: true },
+  { id: "trustedrouter", label: "TrustedRouter", url: "https://api.trustedrouter.com/v1", api: "openai", key: true },
   { id: "gemini", label: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", api: "openai", key: true },
   { id: "deepseek", label: "DeepSeek", url: "https://api.deepseek.com/v1", api: "openai", key: true },
   { id: "responses", label: "Responses API", url: "https://api.openai.com/v1/responses", api: "responses", key: true },
@@ -380,6 +381,7 @@ export function ProviderEditor({
 
   const pickPreset = (id: (typeof PRESETS)[number]["id"]) => {
     const next = PRESETS.find((x) => x.id === id) || PRESETS[0];
+    if (id !== preset) setKey(""); // a key typed for one provider must not go to another
     setPreset(id);
     if (!isEdit) {
       setName(id === "custom" ? "" : next.label);

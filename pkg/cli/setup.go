@@ -34,6 +34,7 @@ var presets = []struct{ name, url, model string }{
 	{"OpenAI", "https://api.openai.com/v1", "gpt-5"},
 	{"Anthropic (Claude)", "https://api.anthropic.com", "claude-sonnet-5-5"},
 	{"OpenRouter", "https://openrouter.ai/api/v1", ""},
+	{"TrustedRouter", "https://api.trustedrouter.com/v1", ""},
 	{"kie.ai (Responses API)", "https://api.kie.ai/openai/v1/responses", ""},
 	{"A model on this machine (Ollama)", "http://127.0.0.1:11434/v1", ""},
 }

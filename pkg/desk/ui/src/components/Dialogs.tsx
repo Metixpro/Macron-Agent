@@ -340,6 +340,7 @@ const PRESETS = [
   { id: "openai", label: "OpenAI", url: "https://api.openai.com/v1", key: true },
   { id: "anthropic", label: "Anthropic", url: "https://api.anthropic.com/v1/messages", key: true },
   { id: "openrouter", label: "OpenRouter", url: "https://openrouter.ai/api/v1", key: true },
+  { id: "trustedrouter", label: "TrustedRouter", url: "https://api.trustedrouter.com/v1", key: true },
   { id: "gemini", label: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", key: true },
   { id: "deepseek", label: "DeepSeek", url: "https://api.deepseek.com/v1", key: true },
   { id: "ollama", label: "Ollama", url: "http://localhost:11434/v1", key: false },
@@ -359,6 +360,7 @@ function ModelConnect() {
 
   const pick = (id: (typeof PRESETS)[number]["id"]) => {
     const next = PRESETS.find((x) => x.id === id) || PRESETS[0];
+    if (id !== preset) setKey(""); // a key typed for one provider must not go to another
     setPreset(id);
     setUrl(next.url);
     setModels(null);
