@@ -27,7 +27,7 @@ var homeSecrets = []string{
 
 var sandboxSecretEnvKeys = map[string]bool{
 	"MACRON_API_KEY": true, "OPENAI_API_KEY": true, "ANTHROPIC_API_KEY": true,
-	"GEMINI_API_KEY": true, "OPENROUTER_API_KEY": true, "DEEPSEEK_API_KEY": true,
+	"GEMINI_API_KEY": true, "OPENROUTER_API_KEY": true, "TRUSTEDROUTER_API_KEY": true, "DEEPSEEK_API_KEY": true,
 	"TELEGRAM_BOT_TOKEN": true, "GITHUB_TOKEN": true, "GH_TOKEN": true,
 	"AWS_SECRET_ACCESS_KEY": true, "AWS_SESSION_TOKEN": true, "AZURE_CLIENT_SECRET": true,
 	"SLACK_BOT_TOKEN": true, "SLACK_WEBHOOK_URL": true, "DISCORD_BOT_TOKEN": true,

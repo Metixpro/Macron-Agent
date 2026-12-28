@@ -62,6 +62,13 @@ function ProviderMark({ name, api }: { name: string; api?: string }) {
       </span>
     );
   }
+  if (n.includes("trustedrouter")) {
+    return (
+      <span className="pv-mark trustedrouter" aria-hidden="true">
+        TR
+      </span>
+    );
+  }
   if (n.includes("ollama") || n.includes("local") || n.includes("lm studio")) {
     return (
       <span className="pv-mark local" aria-hidden="true">

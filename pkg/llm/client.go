@@ -704,7 +704,7 @@ func (c *Client) encode(body ChatRequest, req Request) ([]byte, error) {
 
 func (c *Client) cacheMarks() bool {
 	u, err := url.Parse(c.BaseURL)
-	if err != nil || !strings.HasSuffix(strings.ToLower(u.Hostname()), "openrouter.ai") {
+	if err != nil || !strings.HasSuffix(strings.ToLower(u.Hostname()), "openrouter.ai") && !trustedRouterHost(u.Hostname()) {
 		return false
 	}
 	m := strings.ToLower(c.Model)
@@ -790,6 +790,11 @@ func azureHost(h string) bool {
 		strings.HasSuffix(h, ".services.ai.azure.com")
 }
 
+func trustedRouterHost(h string) bool {
+	h = strings.ToLower(h)
+	return h == "trustedrouter.com" || strings.HasSuffix(h, ".trustedrouter.com")
+}
+
 func joinURL(base, path string) string {
 	u, err := url.Parse(base)
 	if err != nil {
@@ -801,6 +806,9 @@ func joinURL(base, path string) string {
 }
 
 func (c *Client) authorize(req *http.Request) {
+	if trustedRouterHost(req.URL.Hostname()) {
+		req.Header.Set("X-Title", "Macron Agent")
+	}
 	switch {
 	case c.api() == APIAnthropic:
 		req.Header.Set("anthropic-version", anthropicVersion)
@@ -1149,7 +1157,12 @@ func (c *Client) Models(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.authorize(req)
+	if trustedRouterHost(req.URL.Hostname()) {
+		// The list is public and also has image, audio and embedding models: ask for chat models, without the key.
+		req.URL.RawQuery = "output_modalities=text&view=compact"
+	} else {
+		c.authorize(req)
+	}
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errTransport, err)

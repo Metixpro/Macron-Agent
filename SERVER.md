@@ -428,8 +428,8 @@ servers and what is left.
 failed commands are now marked as failed in the live card and the tool statistics.
 
 With Anthropic, the end of the conversation history is a cache breakpoint, so a new
-request reads the earlier conversation from the cache. Through OpenRouter, Claude
-models get the same cache markers.
+request reads the earlier conversation from the cache. Through OpenRouter or
+TrustedRouter, Claude models get the same cache markers.
 
 Telegram widgets (Bot API 10.4): the agent can put an interactive mini app inside
 a message — a dashboard, a form, a calculator, a game, a live status panel — with

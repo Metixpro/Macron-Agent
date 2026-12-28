@@ -50,7 +50,7 @@ A personal AI agent built in Go for Windows, Linux, and macOS — across Desktop
 </details>
 
 > [!NOTE]
-> **Privacy & control / حریم خصوصی و کنترل کامل:** Choose any model provider (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, or a local Ollama/LM Studio/llama.cpp/vLLM endpoint auto-detected on your machine). Your conversations, memory, skills, and project files stay in your own profile. Cloud providers only receive the prompts you send them; use a local endpoint to keep inference completely on your machine.
+> **Privacy & control / حریم خصوصی و کنترل کامل:** Choose any model provider (OpenAI, Anthropic, Gemini, OpenRouter, TrustedRouter, DeepSeek, or a local Ollama/LM Studio/llama.cpp/vLLM endpoint auto-detected on your machine). Your conversations, memory, skills, and project files stay in your own profile. Cloud providers only receive the prompts you send them; use a local endpoint to keep inference completely on your machine.
 
 ---
 

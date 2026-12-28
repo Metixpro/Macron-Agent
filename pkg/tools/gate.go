@@ -99,7 +99,7 @@ func (r *Registry) ensureWorkspaceRel(sessionID, raw string) (string, error) {
 }
 
 var blockedSecretPrefixes = []string{
-	"MACRON_", "OPENAI_", "ANTHROPIC_", "GEMINI_", "OPENROUTER_", "DEEPSEEK_",
+	"MACRON_", "OPENAI_", "ANTHROPIC_", "GEMINI_", "OPENROUTER_", "TRUSTEDROUTER_", "DEEPSEEK_",
 	"TELEGRAM_", "BALE_", "RUBIKA_", "EITAA_", "AWS_", "AZURE_", "S3_", "WEBDAV_",
 	"SLACK_", "DISCORD_", "WHATSAPP_", "GMAIL_", "SMTP_", "NOTION_", "TRELLO_",
 	"TODOIST_", "WAZUH_",
